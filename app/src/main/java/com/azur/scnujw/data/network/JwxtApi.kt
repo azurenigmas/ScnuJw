@@ -1,0 +1,490 @@
+package com.azur.scnujw.data.network
+
+import com.azur.scnujw.BuildConfig
+import com.azur.scnujw.data.Term
+import com.azur.scnujw.data.WeekParser
+import com.azur.scnujw.data.local.Course
+import com.azur.scnujw.data.local.Exam
+import com.azur.scnujw.data.local.Grade
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import okhttp3.FormBody
+import okhttp3.Request
+import org.jsoup.Jsoup
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+/**
+ * 教务业务接口（正方教务）：课表、成绩、考试、选课状态探测。
+ *
+ * V3 修复：
+ * - 成绩 / 考试查询接口必须带 `doType=query`，否则正方返回的是查询页 HTML，
+ *   旧实现因此始终报「会话已失效」，并连带中断砺儒云同步。
+ * - 只按学期查询（默认当前学期），不再拉全量历史。
+ * - 学期优先读取条目内的 `xnm` / `xqm` 代码，名称字段仅作兜底。
+ */
+class JwxtApi(private val session: AuthSessionManager) {
+
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    suspend fun fetchTimetable(xnm: String, xqm: String): List<Course> = withContext(Dispatchers.IO) {
+        if (BuildConfig.DEBUG) {
+            warmUp("${AuthSessionManager.JWXT_BASE}/kbcx/xskbcx_cxXskbcxIndex.html?gnmkdm=N2151&layout=default", dumpTag = "timetable_page")
+        }
+        val request = Request.Builder()
+            .url("${AuthSessionManager.JWXT_BASE}/kbcx/xskbcx_cxXsKb.html?gnmkdm=N2151&xnm=$xnm&xqm=$xqm")
+            .get()
+            .header("X-Requested-With", "XMLHttpRequest")
+            .header("Accept", "application/json, text/javascript, */*; q=0.01")
+            .header("Referer", "${AuthSessionManager.JWXT_BASE}/xtgl/index_initMenu.html")
+            .build()
+        val root = parseJson(execute(request))
+        val objectRoot = root.objOrNull()
+        val result = mutableListOf<Course>()
+        result += parseCourses(objectRoot?.array("kbList", "kbList2"), xnm, xqm)
+        result += parseCourses(objectRoot?.array("sjkList"), xnm, xqm)
+        result.distinctBy { it.id }
+    }
+
+    /**
+     * 指定学期成绩。主接口 cjcx_cxXsgrcj，失败回退 cjcx_cxDgXscj，两者都带 doType=query。
+     */
+    suspend fun fetchGrades(term: Term): List<Grade> = withContext(Dispatchers.IO) {
+        warmUp("${AuthSessionManager.JWXT_BASE}/cjcx/cjcx_cxDgXscj.html?gnmkdm=N305005&layout=default", dumpTag = "grades_page")
+        val endpoints = listOf(
+            "${AuthSessionManager.JWXT_BASE}/cjcx/cjcx_cxXsgrcj.html?doType=query&gnmkdm=N305005",
+            "${AuthSessionManager.JWXT_BASE}/cjcx/cjcx_cxDgXscj.html?doType=query&gnmkdm=N305005"
+        )
+        var lastError: Throwable? = null
+        for (url in endpoints) {
+            val form = FormBody.Builder()
+                .add("xnm", term.xnm)
+                .add("xqm", term.xqm)
+                .add("kcbj", "")
+                .add("_search", "false")
+                .add("nd", System.currentTimeMillis().toString())
+                .add("queryModel.showCount", "200")
+                .add("queryModel.currentPage", "1")
+                .add("queryModel.sortName", "")
+                .add("queryModel.sortOrder", "asc")
+                .add("time", "0")
+                .build()
+            val request = Request.Builder()
+                .url(url)
+                .post(form)
+                .header("X-Requested-With", "XMLHttpRequest")
+                .header("Accept", "application/json, text/javascript, */*; q=0.01")
+                .header("Referer", "${AuthSessionManager.JWXT_BASE}/cjcx/cjcx_cxDgXscj.html?gnmkdm=N305005&layout=default")
+                .build()
+            val result = runCatching {
+                val body = execute(request)
+                DebugDump.once("grades", url, body, secrets())
+                parseGrades(extractArray(parseJson(body)), term)
+            }
+            if (result.isSuccess) return@withContext result.getOrThrow()
+            lastError = result.exceptionOrNull()
+        }
+        throw lastError ?: IllegalStateException("成绩查询失败")
+    }
+
+    /**
+     * 指定学期考试。主接口 kscx_cxXsksxxIndex，失败回退 kscx_cxXsksxx，两者都带 doType=query。
+     */
+    suspend fun fetchExams(term: Term): List<Exam> = withContext(Dispatchers.IO) {
+        warmUp("${AuthSessionManager.JWXT_BASE}/kwgl/kscx_cxXsksxxIndex.html?gnmkdm=N358105&layout=default")
+        val endpoints = listOf(
+            "${AuthSessionManager.JWXT_BASE}/kwgl/kscx_cxXsksxxIndex.html?doType=query&gnmkdm=N358105",
+            "${AuthSessionManager.JWXT_BASE}/kwgl/kscx_cxXsksxx.html?doType=query&gnmkdm=N358105"
+        )
+        var lastError: Throwable? = null
+        for (url in endpoints) {
+            val form = FormBody.Builder()
+                .add("xnm", term.xnm)
+                .add("xqm", term.xqm)
+                .add("cx_xnm", term.xnm)
+                .add("cx_xqm", term.xqm)
+                .add("ksmcdmb_id", "")
+                .add("kch", "")
+                .add("kc", "")
+                .add("ksrq", "")
+                .add("kkbm_id", "")
+                .add("_search", "false")
+                .add("nd", System.currentTimeMillis().toString())
+                .add("queryModel.showCount", "100")
+                .add("queryModel.currentPage", "1")
+                .add("queryModel.sortName", "")
+                .add("queryModel.sortOrder", "asc")
+                .add("time", "0")
+                .build()
+            val request = Request.Builder()
+                .url(url)
+                .post(form)
+                .header("X-Requested-With", "XMLHttpRequest")
+                .header("Accept", "application/json, text/javascript, */*; q=0.01")
+                .header("Referer", "${AuthSessionManager.JWXT_BASE}/kwgl/kscx_cxXsksxxIndex.html?gnmkdm=N358105&layout=default")
+                .build()
+            val result = runCatching { parseExams(extractArray(parseJson(execute(request))), term) }
+            if (result.isSuccess) return@withContext result.getOrThrow()
+            lastError = result.exceptionOrNull()
+        }
+        throw lastError ?: IllegalStateException("考试查询失败")
+    }
+
+    /**
+     * 只读探测：仅在用户主动触发时读取教务菜单判断选课入口是否开放。
+     */
+    suspend fun probeSelectionOpen(): Boolean = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url("${AuthSessionManager.JWXT_BASE}/xtgl/index_initMenu.html")
+            .get()
+            .header("Accept", "text/html,application/xhtml+xml")
+            .build()
+        val html = execute(request, expectJson = false)
+        html.contains("选课") || html.contains("xsxk")
+    }
+
+    /**
+     * 先打开功能页，部分正方版本会在此登记 gnmkdm 权限；失败忽略。
+     * 传 [dumpTag] 时 debug 包记录一次页面 HTML，用于核对页面脚本里的接口与参数（成绩详情、课表 PDF）。
+     */
+    private fun warmUp(url: String, dumpTag: String? = null) {
+        runCatching {
+            val request = Request.Builder()
+                .url(url)
+                .get()
+                .header("Accept", "text/html,application/xhtml+xml")
+                .build()
+            session.businessClient.newCall(request).execute().use { response ->
+                if (dumpTag != null && BuildConfig.DEBUG) DebugDump.once(dumpTag, url, response.body?.string().orEmpty(), secrets())
+            }
+        }
+    }
+
+    private fun secrets(): List<String> = listOf(session.vault.studentId, session.vault.studentName)
+
+    /**
+     * 成绩详情（平时 / 期中 / 期末等分项）。只读查询。
+     * 页面脚本 cxDgXscj.js 的 ckCjxqLink：POST cjcx_cxCjxqGjh.html，参数 jxb_id / xnm / xqm / xh_id / kcmc，返回 HTML 弹窗片段。
+     * 分项行按三列解析：名称 / 比例（含 %）/ 成绩；首跑以 DebugDump 快照核对。
+     */
+    suspend fun fetchGradeDetail(grade: Grade): List<GradeDetailItem> = withContext(Dispatchers.IO) {
+        if (grade.jxbId.isBlank()) error("该课程缺少教学班信息，请先同步成绩")
+        val page = "${AuthSessionManager.JWXT_BASE}/cjcx/cjcx_cxDgXscj.html?gnmkdm=N305005&layout=default"
+        val url = "${AuthSessionManager.JWXT_BASE}/cjcx/cjcx_cxCjxqGjh.html?gnmkdm=N305005"
+        val form = FormBody.Builder()
+            .add("jxb_id", grade.jxbId)
+            .add("xnm", grade.xnm)
+            .add("xqm", grade.xqm)
+            .add("xh_id", grade.xhId)
+            .add("kcmc", grade.name)
+            .build()
+        val request = Request.Builder()
+            .url(url)
+            .post(form)
+            .header("X-Requested-With", "XMLHttpRequest")
+            .header("Accept", "text/html, */*; q=0.01")
+            .header("Referer", page)
+            .build()
+        val html = execute(request, expectJson = false)
+        DebugDump.once("grade_detail", url, html, secrets())
+        if (looksLikeLogin(html)) error("教务会话已失效，请重新登录")
+        parseGradeDetail(html)
+    }
+
+    private fun parseGradeDetail(html: String): List<GradeDetailItem> =
+        Jsoup.parse(html).select("tr").mapNotNull { tr ->
+            val cells = tr.select("td").map { clean(it.text()) }
+            if (cells.size < 3 || !cells[1].contains("%")) return@mapNotNull null
+            val name = cells[0].replace("【", "").replace("】", "").trim()
+            if (name.isBlank()) return@mapNotNull null
+            GradeDetailItem(name = name, weight = cells[1].replace(" ", ""), score = cells[2])
+        }.distinct()
+
+    /**
+     * 课表 PDF（学校服务端生成）。只读查询。
+     * 页面脚本 xskbcx.js 的 #shcPDF：
+     * 1. POST kbdy/bjkbdy_cxXnxqsfkz.html（kzlx=dy）检查打印开关，响应含 "true" 表示不允许打印；
+     * 2. 本校 kbpdfsfkyl=0、exceltopdf=0，走表单提交 kbcx/xskbcx_cxXsShcPdf.html?doType=table，直接返回文件流。
+     * 学生信息取自课表接口的 xsxx；显示字段 xszd.* 取自 kbdy/bjkbdy_cxKbzdxsxx.html。
+     */
+    suspend fun fetchSchedulePdf(xnm: String, xqm: String): ByteArray = withContext(Dispatchers.IO) {
+        val base = AuthSessionManager.JWXT_BASE
+        val page = "$base/kbcx/xskbcx_cxXskbcxIndex.html?gnmkdm=N2151&layout=default"
+        warmUp(page)
+
+        val kbRequest = Request.Builder()
+            .url("$base/kbcx/xskbcx_cxXsKb.html?gnmkdm=N2151&xnm=$xnm&xqm=$xqm")
+            .get()
+            .header("X-Requested-With", "XMLHttpRequest")
+            .header("Accept", "application/json, text/javascript, */*; q=0.01")
+            .header("Referer", page)
+            .build()
+        val xsxx = parseJson(execute(kbRequest)).objOrNull()?.child("xsxx") ?: error("未取到学生信息，无法导出课表")
+
+        val fieldRequest = Request.Builder()
+            .url("$base/kbdy/bjkbdy_cxKbzdxsxx.html")
+            .post(FormBody.Builder().add("kbzl", "xscx").add("doType", "query").build())
+            .header("X-Requested-With", "XMLHttpRequest")
+            .header("Accept", "application/json, text/javascript, */*; q=0.01")
+            .header("Referer", page)
+            .build()
+        val shown = (runCatching { parseJson(execute(fieldRequest)) }.getOrNull() as? JsonArray)
+            .orEmpty()
+            .mapNotNull { it.objOrNull() }
+            .associate { it.text("ZDM") to (it.text("SFXS") == "1") }
+
+        val year = xsxx.text("XNM").ifBlank { xnm }
+        val semester = xsxx.text("XQM").ifBlank { xqm }
+        val fields = buildList {
+            add("xnm" to year)
+            add("xqm" to semester)
+            add("xnmc" to xsxx.text("XNMC"))
+            add("xqmmc" to xsxx.text("XQMMC"))
+            add("jgmc" to xsxx.text("JGMC"))
+            add("xm" to xsxx.text("XM"))
+            add("xxdm" to xsxx.text("XXDM"))
+            SCHEDULE_FIELDS.forEach { add("xszd.$it" to (shown[it] ?: false).toString()) }
+            add("modelList[0].xnm" to year)
+            add("modelList[0].xqm" to semester)
+            add("modelList[0].xnmc" to xsxx.text("XNMC"))
+            add("modelList[0].xqmmc" to xsxx.text("XQMMC"))
+            add("modelList[0].xh_id" to xsxx.text("XH_ID"))
+            add("modelList[0].xh" to xsxx.text("XH"))
+            add("modelList[0].xm" to xsxx.text("XM"))
+            add("modelList[0].bjmc" to xsxx.text("BJMC"))
+            add("modelList[0].xsdm" to "")
+            add("xsdm" to "")
+            add("modelList[0].kclbdm" to "")
+            add("modelList[0].kclxdm" to "")
+            add("kclbdm" to "")
+            add("kclxdm" to "")
+        }
+
+        val policy = Request.Builder()
+            .url("$base/kbdy/bjkbdy_cxXnxqsfkz.html")
+            .post(formOf(fields + ("kzlx" to "dy")))
+            .header("X-Requested-With", "XMLHttpRequest")
+            .header("Referer", page)
+            .build()
+        val policyBody = execute(policy, expectJson = false)
+        DebugDump.once("schedule_pdf_policy", "$base/kbdy/bjkbdy_cxXnxqsfkz.html", policyBody, secrets())
+        if (policyBody.contains("true")) error("该学年学期课表当前时间段不允许打印")
+
+        val download = Request.Builder()
+            .url("$base/kbcx/xskbcx_cxXsShcPdf.html?doType=table")
+            .post(formOf(fields))
+            .header("Accept", "application/pdf,*/*")
+            .header("Referer", page)
+            .build()
+        session.businessClient.newCall(download).execute().use { response ->
+            if (!response.isSuccessful) error("教务请求失败 HTTP ${response.code}")
+            val bytes = response.body?.bytes() ?: ByteArray(0)
+            val isPdf = bytes.size > 4 && String(bytes, 0, 4, Charsets.US_ASCII) == "%PDF"
+            if (!isPdf) {
+                val text = String(bytes, 0, minOf(bytes.size, 8192), Charsets.UTF_8)
+                DebugDump.once("schedule_pdf", "$base/kbcx/xskbcx_cxXsShcPdf.html?doType=table", text, secrets())
+                error(if (looksLikeLogin(text)) "教务会话已失效，请重新登录" else "教务没有返回 PDF 文件")
+            }
+            bytes
+        }
+    }
+
+    private fun formOf(fields: List<Pair<String, String>>): FormBody {
+        val builder = FormBody.Builder()
+        fields.forEach { (k, v) -> builder.add(k, v) }
+        return builder.build()
+    }
+
+    private fun looksLikeLogin(body: String): Boolean =
+        body.contains("login_slogin") ||
+            body.contains("AccountService/user/login.html") ||
+            body.contains("name=\"account\"")
+
+    private fun execute(request: Request, expectJson: Boolean = true): String {
+        session.businessClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) error("教务请求失败 HTTP ${response.code}")
+            val body = response.body?.string().orEmpty()
+            if (body.isBlank()) error("教务接口返回空响应")
+            if (expectJson && body.trimStart().startsWith("<")) {
+                val loginPage = body.contains("login_slogin") ||
+                    body.contains("AccountService/user/login.html") ||
+                    body.contains("name=\"account\"")
+                error(if (loginPage) "教务会话已失效，请重新登录" else "教务接口返回了网页而不是数据")
+            }
+            return body
+        }
+    }
+
+    private fun parseJson(body: String): JsonElement = runCatching {
+        json.parseToJsonElement(body)
+    }.getOrElse {
+        error("教务响应不是有效 JSON，可能被 WAF 拦截")
+    }
+
+    private fun extractArray(root: JsonElement): JsonArray = when (root) {
+        is JsonArray -> root
+        is JsonObject -> root.array("items", "rows", "data") ?: JsonArray(emptyList())
+        else -> JsonArray(emptyList())
+    }
+
+    private fun parseCourses(array: JsonArray?, xnm: String, xqm: String): List<Course> {
+        if (array == null) return emptyList()
+        return array.mapNotNull { element ->
+            val item = element.objOrNull() ?: return@mapNotNull null
+            val day = item.int("xqj")
+            val sections = Regex("""\d+""").findAll(item.text("jcs")).map { it.value.toInt() }.toList()
+            if (day !in 1..7 || sections.isEmpty()) return@mapNotNull null
+
+            val start = sections.minOrNull() ?: return@mapNotNull null
+            val end = sections.maxOrNull() ?: return@mapNotNull null
+            val weeksText = item.text("zcd", "zcmc")
+            val mask = WeekParser.toMask(weeksText)
+            if (mask == 0) return@mapNotNull null
+
+            Course(
+                id = "$xnm|$xqm|${item.text("kch")}|$day|$start|$end|$weeksText",
+                name = clean(item.text("kcmc")),
+                code = item.text("kch"),
+                dayOfWeek = day,
+                startSection = start.coerceIn(1, 11),
+                endSection = end.coerceIn(1, 11),
+                weekMask = mask,
+                weeksText = if (weeksText.isBlank()) "全学期" else weeksText,
+                room = clean(item.text("cdmc", "jscdmc")),
+                campus = clean(item.text("xqmc")),
+                teacher = clean(item.text("xm", "jsmc")),
+                credit = item.text("xf"),
+                category = item.text("kcxz", "kclx"),
+                examMode = item.text("khfsmc"),
+                className = item.text("jxbmc"),
+                xnm = xnm,
+                xqm = xqm
+            )
+        }
+    }
+
+    /**
+     * 成绩字段：xnm / xqm（代码）或 xnmmc / xqmmc（名称）、kch / kcmc / kcxzmc / xf / jd / cj / khfsmc。
+     * 「通过」类课程 jd 为空串，绩点记 -1，不参与加权。
+     */
+    private fun parseGrades(array: JsonArray, requested: Term): List<Grade> {
+        return array.mapNotNull { element ->
+            val item = element.objOrNull() ?: return@mapNotNull null
+            val name = clean(item.text("kcmc", "kcmcDisplay"))
+            if (name.isBlank()) return@mapNotNull null
+            val term = termOf(item, item.text("xnmmc"), item.text("xqmmc")) ?: requested
+            if (term != requested) return@mapNotNull null
+            val code = item.text("kch")
+            val score = item.text("cj", "zzcj", "bfzcj", "score", "zcj")
+            val credit = item.double("xf", "credit").let { if (it < 0) 0.0 else it }
+            val gpa = item.text("jd", "xfjd", "cjjd").toDoubleOrNull() ?: -1.0
+            Grade(
+                id = "${term.xnm}|${term.xqm}|${code.ifBlank { name }}|$name",
+                name = name,
+                code = code,
+                score = score.ifBlank { "未出" },
+                scoreValue = score.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: -1.0,
+                gpa = gpa,
+                credit = credit,
+                courseType = item.text("kcxzmc", "kcxz", "kclx"),
+                examMode = item.text("khfsmc", "ksfsmc"),
+                xnm = term.xnm,
+                xqm = term.xqm,
+                jxbId = item.text("jxb_id"),
+                xhId = item.text("xh_id")
+            )
+        }.distinctBy { it.id }
+    }
+
+    /**
+     * 考试字段：xnm / xqm 或 xnmc / xqmmc、kcmc / kssj / cdmc / cdxqmc / zwh / ksmc。
+     */
+    private fun parseExams(array: JsonArray, requested: Term): List<Exam> {
+        return array.mapNotNull { element ->
+            val item = element.objOrNull() ?: return@mapNotNull null
+            val name = clean(item.text("kcmc"))
+            if (name.isBlank()) return@mapNotNull null
+            val yearName = item.text("xnmc").ifBlank { item.text("xnmmc") }
+            val term = termOf(item, yearName, item.text("xqmmc")) ?: requested
+            if (term != requested) return@mapNotNull null
+            val timeText = clean(item.text("kssj", "ksrq", "kssjc"))
+            val timestamp = parseExamTime(timeText)
+            val campus = clean(item.text("cdxqmc", "xqmc"))
+            val room = clean(item.text("cdmc"))
+            Exam(
+                id = "${term.xnm}|${term.xqm}|$name|$timeText|${item.text("ksmc")}",
+                name = name,
+                timeText = timeText.ifBlank { "时间待定" },
+                timestamp = timestamp,
+                location = listOf(room, campus).filter { it.isNotBlank() }.joinToString(" "),
+                seat = clean(item.text("zwh", "zwxh", "zwh1")),
+                examType = clean(item.text("ksmc", "ksfs")),
+                xnm = term.xnm,
+                xqm = term.xqm
+            )
+        }.distinctBy { it.id }
+    }
+
+    /** 优先代码字段 xnm(2025) / xqm(3|12)，其次名称字段。 */
+    private fun termOf(item: JsonObject, yearName: String, semesterName: String): Term? {
+        val codeYear = item.text("xnm").takeIf { Regex("""\d{4}""").matches(it) }
+        val codeSemester = item.text("xqm").takeIf { it == "3" || it == "12" || it == "16" }
+        if (codeYear != null && codeSemester != null) return Term(codeYear, codeSemester)
+        return normalizeTerm(yearName, semesterName)
+    }
+
+    /**
+     * xnmmc 形如 "2025-2026"，落库统一为起始年；xqmmc 的 1 / 2 映射为 3 / 12。
+     */
+    internal fun normalizeTerm(yearName: String, semesterName: String): Term? {
+        val year = Regex("""(\d{4})""").find(yearName)?.value ?: return null
+        val name = semesterName.trim()
+        val semester = when {
+            name == "12" || name == "2" || name.contains("二") -> "12"
+            name == "3" || name == "1" || name.contains("一") -> "3"
+            name.contains("2") -> "12"
+            name.contains("1") -> "3"
+            else -> return null
+        }
+        return Term(year, semester)
+    }
+
+    private fun parseExamTime(raw: String): Long {
+        val match = Regex("""(\d{4})-(\d{1,2})-(\d{1,2})[ T(（]?(\d{1,2}):(\d{2})""").find(raw)
+            ?: Regex("""(\d{4})/(\d{1,2})/(\d{1,2})\s*(\d{1,2}):(\d{2})""").find(raw)
+            ?: Regex("""(\d{4})年(\d{1,2})月(\d{1,2})日\D*(\d{1,2}):(\d{2})""").find(raw)
+            ?: return 0L
+        val values = match.groupValues.drop(1).mapNotNull { it.toIntOrNull() }
+        if (values.size < 5) return 0L
+        return runCatching {
+            LocalDateTime.of(values[0], values[1], values[2], values[3], values[4])
+                .atZone(ZoneId.systemDefault())
+                .toInstant()
+                .toEpochMilli()
+        }.getOrDefault(0L)
+    }
+
+    internal fun clean(raw: String): String = raw
+        .replace(Regex("<[^>]+>"), " ")
+        .replace("&nbsp;", " ")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+}
+
+/** 成绩详情分项：名称（平时 / 期中 / 期末…）、比例（如 30%）、成绩。不落库，按需拉取。 */
+data class GradeDetailItem(
+    val name: String,
+    val weight: String,
+    val score: String
+)
+
+/** 课表 PDF 的显示字段开关（xskbcx.js 里 requestMap["xszd.*"] 的全部键）。 */
+private val SCHEDULE_FIELDS = listOf(
+    "sj", "cd", "js", "jszc", "jxb", "jxbzc", "xkrs", "xkbz", "kcxszc", "zhxs", "zxs", "khfs", "ksfs",
+    "xf", "skfsmc", "kch", "zfj", "cxbj", "kcxz", "kcbj", "kczxs", "bklxdjmc", "zyhxkcbj", "cdlbmc",
+    "ktmc", "qqqh", "skpthyh"
+)

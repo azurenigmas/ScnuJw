@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 自绘通知铃：穹顶 + 底线 + 铃舌 -->
+    <path
+        android:pathData="M4,17 L20,17 L18,14 L18,10 C18,6.7 15.3,4 12,4 C8.7,4 6,6.7 6,10 L6,14 Z"
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.4"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M10,19 C10,20.1 10.9,21 12,21 C13.1,21 14,20.1 14,19"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+</vector>

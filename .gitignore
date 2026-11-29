@@ -1,0 +1,39 @@
+*.iml
+.gradle/
+local.properties
+.idea/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+.kotlin/
+
+# 签名文件与密钥配置，绝不入库
+*.jks
+*.keystore
+keystore.properties
+.env
+.env.*
+!.env.example
+*.key
+*.p12
+*.pfx
+
+# 本地调试产物
+tmp_dumps/
+debug_dumps/
+tmp_shots/
+_backup_*/
+*.har
+*.log
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# 开发过程文档：只在本地留档
+PLAN*.md
+PROMPT*.md

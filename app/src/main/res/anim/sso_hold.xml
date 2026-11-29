@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 底层主界面在 WebView 页推入 / 滑出期间保持不动。 -->
+<translate xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="360"
+    android:fromYDelta="0"
+    android:toYDelta="0" />

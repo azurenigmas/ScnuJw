@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    启动图标前景：Material Symbols Rounded「bookmarks」（FILL 1，官方 SVG 路径原样使用）。
+    原 viewBox 0 -960 960 960，图形范围 x 120–840、y -920 – -88；缩放 0.06 后居中到 108 画布，
+    落在 66dp 安全区内（约 x 32–76、y 29–79）。墨黑 #111111。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.06"
+        android:scaleY="0.06"
+        android:translateX="25.2"
+        android:translateY="84.24">
+        <path
+            android:fillColor="#111111"
+            android:pathData="M400,-160 L232,-88q-40,17 -76,-6.5T120,-161v-519q0,-33 23.5,-56.5T200,-760h400q33,0 56.5,23.5T680,-680v519q0,43 -36,66.5T568,-88l-168,-72ZM800,-160q-17,0 -28.5,-11.5T760,-200v-640H280q-17,0 -28.5,-11.5T240,-880q0,-17 11.5,-28.5T280,-920h480q33,0 56.5,23.5T840,-840v640q0,17 -11.5,28.5T800,-160Z" />
+    </group>
+</vector>
