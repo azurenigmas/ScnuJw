@@ -6,6 +6,7 @@ import com.azur.scnujw.data.WeekParser
 import com.azur.scnujw.data.local.Course
 import com.azur.scnujw.data.local.Exam
 import com.azur.scnujw.data.local.Grade
+import com.azur.scnujw.util.DisplayTextFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -413,15 +414,15 @@ class JwxtApi(private val session: AuthSessionManager) {
             if (term != requested) return@mapNotNull null
             val timeText = clean(item.text("kssj", "ksrq", "kssjc"))
             val timestamp = parseExamTime(timeText)
-            val campus = clean(item.text("cdxqmc", "xqmc"))
-            val room = clean(item.text("cdmc"))
+            val campus = cleanExamField(item.text("cdxqmc", "xqmc"))
+            val room = cleanExamField(item.text("cdmc"))
             Exam(
                 id = "${term.xnm}|${term.xqm}|$name|$timeText|${item.text("ksmc")}",
                 name = name,
                 timeText = timeText.ifBlank { "时间待定" },
                 timestamp = timestamp,
-                location = listOf(room, campus).filter { it.isNotBlank() }.joinToString(" "),
-                seat = clean(item.text("zwh", "zwxh", "zwh1")),
+                location = listOf(room, campus).filter { it.isNotBlank() }.distinct().joinToString(" "),
+                seat = cleanExamField(item.text("zwh", "zwxh", "zwh1")),
                 examType = clean(item.text("ksmc", "ksfs")),
                 xnm = term.xnm,
                 xqm = term.xqm
@@ -466,6 +467,11 @@ class JwxtApi(private val session: AuthSessionManager) {
                 .toInstant()
                 .toEpochMilli()
         }.getOrDefault(0L)
+    }
+
+    private fun cleanExamField(raw: String): String {
+        val text = clean(raw)
+        return if (DisplayTextFormatter.isExamUnreleased(text)) "" else text
     }
 
     internal fun clean(raw: String): String = raw

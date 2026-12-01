@@ -205,14 +205,15 @@ fun ExamsCardContent(
     loading: String? = null
 ) {
     val now = rememberNow()
-    val upcoming = remember(exams, now / MINUTE_MS) {
-        exams.filter { it.timestamp > now }.sortedBy { it.timestamp }
+    val pending = remember(exams, now / MINUTE_MS) {
+        exams.filter { it.timestamp <= 0L || it.timestamp > now }
+            .sortedBy { if (it.timestamp <= 0L) Long.MAX_VALUE else it.timestamp }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
         DeckPreviewHeader(
             label = "待考",
-            value = upcoming.size.toString(),
+            value = pending.size.toString(),
             unit = "门",
             meta = if (onRequestTermPicker != null) null else term.shortLabel,
             trailing = if (onRequestTermPicker != null) {
@@ -223,23 +224,20 @@ fun ExamsCardContent(
 
         DeckBody(isEmpty = exams.isEmpty(), loading = loading, glyph = Glyph.CALENDAR, emptyText = "该学期暂无考试安排") {
             Column(modifier = Modifier.fillMaxSize()) {
-                val preview = if (upcoming.isNotEmpty()) upcoming else exams
+                val preview = if (pending.isNotEmpty()) pending else exams
                 preview.take(DeckPreviewRows).forEach { exam ->
-                    val schedule = DisplayTextFormatter.parseExamSchedule(exam.timeText)
-                    val place = DisplayTextFormatter.splitExamPlace(exam.location)
                     val ahead = exam.timestamp > now
+                    val past = exam.timestamp in 1..now
                     DeckPreviewRow(
                         title = DisplayTextFormatter.cleanCourseName(exam.name),
-                        subtitle = listOf(
-                            schedule?.let { "${it.monthDay} ${it.timeRange}".trim() } ?: exam.timeText,
-                            place.room
-                        ).filter { it.isNotBlank() }.joinToString(" · ")
+                        subtitle = DisplayTextFormatter.formatExamCardSubtitle(exam.timeText, exam.location)
                     ) {
                         DeckTrailingText(
-                            text = if (ahead) {
-                                countdownText(exam.timestamp, now, suffix = "")
-                            } else {
-                                "已结束"
+                            text = when {
+                                ahead -> countdownText(exam.timestamp, now, suffix = "")
+                                past -> "已结束"
+                                DisplayTextFormatter.isExamUnreleased(exam.timeText) -> "未放开"
+                                else -> "待定"
                             },
                             emphasized = ahead
                         )
@@ -631,7 +629,9 @@ fun ExamsImmersiveList(exams: List<Exam>, modifier: Modifier = Modifier, loading
                     }
                     val tags = buildList {
                         if (place.room.isNotBlank()) add(place.room)
-                        if (exam.seat.isNotBlank()) add("座位 ${exam.seat}")
+                        if (exam.seat.isNotBlank() && !DisplayTextFormatter.isExamUnreleased(exam.seat)) {
+                            add("座位 ${exam.seat}")
+                        }
                         if (place.campus.isNotBlank() && place.campus != defaultCampus) add(place.campus)
                     }
                     if (tags.isNotEmpty()) {

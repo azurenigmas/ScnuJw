@@ -407,7 +407,6 @@ fun RootHubOverlay(
     loading: Map<HubCard, String> = emptyMap(),
     evaluation: com.azur.scnujw.ui.EvaluationUiState = com.azur.scnujw.ui.EvaluationUiState(),
     onOpenEvalCourse: (com.azur.scnujw.data.network.EvalCourse, Rect) -> Unit = { _, _ -> },
-    onOpenEvalWeb: () -> Unit = {},
     onRefreshEvaluation: () -> Unit = {},
     errors: Map<HubCard, String> = emptyMap(),
     onRetry: (HubCard) -> Unit = {},
@@ -522,11 +521,7 @@ fun RootHubOverlay(
                                 Spacer(Modifier.width(8.dp))
                                 TopBarRefreshButton(loading = academicLoading, onClick = onRefreshAcademic)
                             }
-                            HubCard.EVALUATION -> Row(verticalAlignment = Alignment.CenterVertically) {
-                                TopBarChip(glyph = Glyph.LINK, label = "网页版", onClick = onOpenEvalWeb)
-                                Spacer(Modifier.width(8.dp))
-                                TopBarRefreshButton(loading = evaluation.loading, onClick = onRefreshEvaluation)
-                            }
+                            HubCard.EVALUATION -> TopBarRefreshButton(loading = evaluation.loading, onClick = onRefreshEvaluation)
                             else -> Text(text = "本学期", style = ScnuType.Caption)
                         }
                     }

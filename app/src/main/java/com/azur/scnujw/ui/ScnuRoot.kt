@@ -74,10 +74,8 @@ import com.azur.scnujw.ui.components.RootFilteredDetailOverlay
 import com.azur.scnujw.ui.components.RootEvaluationFormOverlay
 import com.azur.scnujw.ui.components.RootEvalSubmitConfirmOverlay
 import com.azur.scnujw.ui.components.RootCertificateOverlay
-import com.azur.scnujw.SsoBridgeActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.platform.LocalContext
 import com.azur.scnujw.ui.screens.SettingsScreen
 import com.azur.scnujw.ui.screens.TimetableScreen
 import com.azur.scnujw.ui.screens.courseToneKey
@@ -165,16 +163,6 @@ fun ScnuRoot(
         else -> "v${viewModel.appVersion}"
     }
 
-    val context = LocalContext.current
-    // 评教「网页版」入口：免登 WebView 返回后刷新评教列表与统计
-    val bridgeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        viewModel.probeEvaluation()
-    }
-    val openEvaluationWeb: () -> Unit = {
-        bridgeLauncher.launch(
-            SsoBridgeActivity.intent(context, SsoBridgeActivity.EVALUATION_URL, "学生评价", autoGotoApp = true)
-        )
-    }
     // 评价表全屏页从课程行原位展开；行位置在点击时记下
     var evalFormOrigin by remember { mutableStateOf<Rect?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/calendar")) { uri ->
@@ -423,7 +411,6 @@ fun ScnuRoot(
                         viewModel.evaluationVm.open(course)
                     }
                 },
-                onOpenEvalWeb = openEvaluationWeb,
                 onRefreshEvaluation = viewModel.evaluationVm::refresh
             )
         }

@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -165,17 +164,6 @@ fun EvaluationImmersiveList(
             itemsIndexed(courses, key = { _, it -> it.key }) { index, course ->
                 EvalCourseRow(course = course, index = index, count = courses.size, onOpen = onOpen)
             }
-        }
-
-        item(key = "note") {
-            Text(
-                text = "评教功能未经评价开放期实测，如遇异常请用右上角「网页版」",
-                style = ScnuType.numeric(fontSize = 11.5.sp, color = ColorTokens.TextTertiary),
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 16.dp)
-            )
         }
     }
 }

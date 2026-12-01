@@ -109,15 +109,40 @@ object DisplayTextFormatter {
 
     data class ExamPlace(val room: String, val campus: String)
 
+    /** 教务在考务未公布时，时间/考场/校区/座位字段统一返回「未放开不可查」等占位文案。 */
+    fun isExamUnreleased(raw: String): Boolean {
+        val text = raw.trim()
+        return text.contains("未放开") || text.contains("未开放")
+    }
+
     /**
      * 把考场拆成「房间」与「校区」：以「校区」结尾的片段视为校区，其余为房间。
      * 例如 `石牌校区 北教-302` → room = `北教-302`，campus = `石牌校区`。
+     * 考务未放开时占位文案不作为考场或校区展示。
      */
     fun splitExamPlace(raw: String): ExamPlace {
-        val parts = raw.trim().split(Regex("""[\s/|·,，]+""")).filter { it.isNotBlank() }
+        val parts = raw.trim()
+            .split(Regex("""[\s/|·,，]+"""))
+            .filter { it.isNotBlank() && !isExamUnreleased(it) }
+            .distinct()
+        if (parts.isEmpty()) return ExamPlace(room = "", campus = "")
         val campus = parts.firstOrNull { it.endsWith("校区") }.orEmpty()
         val room = parts.filter { it != campus }.joinToString(" ")
-        return ExamPlace(room = room.ifBlank { if (campus.isBlank()) raw.trim() else "" }, campus = campus)
+        return ExamPlace(room = room, campus = campus)
+    }
+
+    /**
+     * 考试卡副标题：`06/23 09:00–11:00 · 北教-302`；
+     * 考务未放开时只保留一条提示，不把「未放开不可查」从时间、地点重复拼多遍。
+     */
+    fun formatExamCardSubtitle(timeText: String, location: String): String {
+        val schedule = parseExamSchedule(timeText)
+        val timePart = schedule?.let { "${it.monthDay} ${it.timeRange}".trim() } ?: timeText.trim()
+        val place = splitExamPlace(location)
+        return listOf(timePart, place.room)
+            .filter { it.isNotBlank() }
+            .distinct()
+            .joinToString(" · ")
     }
 
     /**

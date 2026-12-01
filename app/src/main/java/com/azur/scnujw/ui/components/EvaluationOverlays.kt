@@ -256,7 +256,7 @@ private fun EvalFormList(
         if (form.indicators.isEmpty()) {
             item(key = "empty") {
                 Box(Modifier.fillMaxWidth().height(200.dp)) {
-                    DeckStatus(loading = null, glyph = Glyph.EVALUATE, emptyText = "未解析到评价指标，请用网页版")
+                    DeckStatus(loading = null, glyph = Glyph.EVALUATE, emptyText = "未解析到评价指标")
                 }
             }
         }
@@ -273,17 +273,6 @@ private fun EvalFormList(
 
         item(key = "comment") {
             EvalCommentCard(comment = state.comment, editable = editable, onComment = onComment)
-        }
-
-        item(key = "note") {
-            Text(
-                text = "未经评价开放期实测，提交前请核对；如遇异常请用网页版",
-                style = ScnuType.numeric(fontSize = 11.5.sp, color = ColorTokens.TextTertiary),
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp)
-            )
         }
     }
 }
