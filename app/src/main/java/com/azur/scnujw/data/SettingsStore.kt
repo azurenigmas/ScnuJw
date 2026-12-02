@@ -1,6 +1,7 @@
 package com.azur.scnujw.data
 
 import android.content.Context
+import com.azur.scnujw.widget.WidgetUpdater
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,6 +29,7 @@ class SettingsStore(context: Context) {
         val notifyMessages: Boolean = true
     )
 
+    private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences("scnu_ui_settings", Context.MODE_PRIVATE)
     private val term = SemesterMath.currentTerm()
     private val startKey = "semester_start_${term.key}"
@@ -65,6 +67,7 @@ class SettingsStore(context: Context) {
     )
 
     private fun persist(next: AppSettings) {
+        val prev = _state.value
         prefs.edit()
             .putBoolean("hide_free_days", next.hideFreeDays)
             .putBoolean("notify_grades", next.notifyGrades)
@@ -79,6 +82,9 @@ class SettingsStore(context: Context) {
             .putBoolean("rail_hint_seen", next.railHintSeen)
             .apply()
         _state.value = next
+        if (prev.hideFreeDays != next.hideFreeDays || prev.semesterStartEpochDay != next.semesterStartEpochDay) {
+            WidgetUpdater.refreshAll(appContext)
+        }
     }
 
     private fun load(): AppSettings {

@@ -984,7 +984,7 @@ private fun LiquidGlassCourseTile(
  * 分词用系统 ICU 词典（含中文词典）；纯 ASCII 的词本来就不会被拆开，不插入。
  * 单个词比列宽还长时，系统仍会在词内强制断行，不会溢出。
  */
-private fun keepWordsTogether(text: String): String {
+internal fun keepWordsTogether(text: String): String {
     val words = BreakIterator.getWordInstance(ULocale.SIMPLIFIED_CHINESE)
     words.setText(text)
     val out = StringBuilder(text.length * 2)

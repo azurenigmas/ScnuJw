@@ -9,6 +9,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.azur.scnujw.ScnuApplication
+import com.azur.scnujw.widget.WidgetUpdater
 import java.util.concurrent.TimeUnit
 
 /**
@@ -28,6 +29,7 @@ class AcademicSyncWorker(
 
         return runCatching {
             val outcome = container.sync.syncAllLenient()
+            WidgetUpdater.refreshAll(applicationContext)
             container.notifier.publish(outcome.diff, container.settings.state.value)
             if (outcome.academicStale) runCatching { container.extras.refreshAcademic() }
             Result.success()

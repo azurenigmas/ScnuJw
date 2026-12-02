@@ -2,4 +2,11 @@
 <resources>
     <string name="app_name">SCNU 教务</string>
     <string name="selection_title">教务选课</string>
+    <string name="widget_week_label">整周课表</string>
+    <string name="widget_week_desc">按上午、下午、晚上分页展示整周课表，视野宽松并完整呈现晚课</string>
+    <string name="widget_day_label">今日课表</string>
+    <string name="widget_day_desc">按尺寸自适应为条形、紧凑或日程列表，实时显示进行中与下一节</string>
+    <string name="widget_action_prev">上一个</string>
+    <string name="widget_action_next">下一个</string>
+    <string name="widget_action_today">回到当前</string>
 </resources>

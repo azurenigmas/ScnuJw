@@ -359,8 +359,9 @@ class ScnuViewModel(private val app: ScnuApplication) : AndroidViewModel(app) {
         }
     }
 
-    /** 同步之后：有新成绩或学业情况从未拉取过时静默重拉学业情况；重新探测学生评价。 */
+    /** 同步之后：刷新桌面小组件；有新成绩或学业情况从未拉取过时静默重拉学业情况；重新探测学生评价。 */
     private fun afterSync(outcome: SyncOutcome?) {
+        com.azur.scnujw.widget.WidgetUpdater.refreshAll(app)
         probeEvaluation()
         if (outcome == null) return
         if (outcome.academicStale || academicOverview.value == null) refreshAcademic(silent = true)
@@ -696,6 +697,7 @@ class ScnuViewModel(private val app: ScnuApplication) : AndroidViewModel(app) {
         _message.value = null
         _loginError.value = null
         _loginStage.value = LoginStage.IDLE
+        com.azur.scnujw.widget.WidgetUpdater.refreshAll(app)
     }
 
     fun clearMessage() {
