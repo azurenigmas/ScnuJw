@@ -286,3 +286,21 @@ abstract class FilteredCourseDao {
 }
 
 data class SeenEntry(val id: String, val seenAt: Long)
+
+@Dao
+abstract class TextbookDao {
+    @Query("SELECT * FROM textbooks ORDER BY courseName, bookName")
+    abstract fun observeAll(): Flow<List<Textbook>>
+
+    @Query("DELETE FROM textbooks WHERE xnm = :xnm AND xqm = :xqm")
+    abstract suspend fun deleteForTerm(xnm: String, xqm: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertAll(items: List<Textbook>)
+
+    @Transaction
+    open suspend fun replaceForTerm(xnm: String, xqm: String, items: List<Textbook>) {
+        deleteForTerm(xnm, xqm)
+        if (items.isNotEmpty()) insertAll(items)
+    }
+}

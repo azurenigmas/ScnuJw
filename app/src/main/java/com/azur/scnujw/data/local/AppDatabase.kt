@@ -22,9 +22,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CurriculumCourse::class,
         SecondClassGrade::class,
         JwxtMessage::class,
-        FilteredCourse::class
+        FilteredCourse::class,
+        Textbook::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -36,6 +37,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun secondClassGradeDao(): SecondClassGradeDao
     abstract fun jwxtMessageDao(): JwxtMessageDao
     abstract fun filteredCourseDao(): FilteredCourseDao
+    abstract fun textbookDao(): TextbookDao
 
     companion object {
         private val gradeIds = object : Migration(3, 4) {
@@ -64,9 +66,23 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val textbooksTable = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """CREATE TABLE IF NOT EXISTS textbooks (
+                        id TEXT NOT NULL PRIMARY KEY, xnm TEXT NOT NULL, xqm TEXT NOT NULL,
+                        courseName TEXT NOT NULL, courseCode TEXT NOT NULL, className TEXT NOT NULL,
+                        teacher TEXT NOT NULL, bookName TEXT NOT NULL, author TEXT NOT NULL,
+                        publisher TEXT NOT NULL, edition TEXT NOT NULL, isbn TEXT NOT NULL,
+                        publishDate TEXT NOT NULL, price TEXT NOT NULL, category TEXT NOT NULL
+                    )""".trimIndent()
+                )
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "scnu_jw.db")
-                .addMigrations(gradeIds, filteredCourses, assignmentAttachments)
+                .addMigrations(gradeIds, filteredCourses, assignmentAttachments, textbooksTable)
                 .fallbackToDestructiveMigration()
                 .build()
     }

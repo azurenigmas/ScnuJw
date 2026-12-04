@@ -66,14 +66,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import com.azur.scnujw.ui.screens.HubCard
 import com.azur.scnujw.ui.screens.HubScreen
+import com.azur.scnujw.ui.screens.HubService
 import com.azur.scnujw.ui.screens.AcademicData
 import com.azur.scnujw.ui.screens.isUnseen
 import com.azur.scnujw.ui.components.RootMessagesOverlay
 import com.azur.scnujw.ui.components.RootMessageDetailOverlay
 import com.azur.scnujw.ui.components.RootFilteredDetailOverlay
 import com.azur.scnujw.ui.components.RootEvaluationFormOverlay
+import com.azur.scnujw.ui.components.RootEvaluationOverlay
 import com.azur.scnujw.ui.components.RootEvalSubmitConfirmOverlay
 import com.azur.scnujw.ui.components.RootCertificateOverlay
+import com.azur.scnujw.ui.components.RootTextbookOverlay
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import com.azur.scnujw.ui.screens.SettingsScreen
@@ -146,6 +149,9 @@ fun ScnuRoot(
     val certificate by viewModel.certificate.collectAsState()
     val certificatePreviews by viewModel.certificatePreviews.collectAsState()
     val certificateDownloads by viewModel.certificateDownloads.collectAsState()
+    val textbooks by viewModel.textbooks.collectAsState()
+    val textbookLoading by viewModel.textbookLoading.collectAsState()
+    val textbookError by viewModel.textbookError.collectAsState()
     val academic = remember(academicOverview, curriculumNodes, curriculumCourses) {
         AcademicData(academicOverview, curriculumNodes, curriculumCourses)
     }
@@ -188,15 +194,56 @@ fun ScnuRoot(
     var messagesOpen by remember { mutableStateOf(false) }
     var messageDetail by remember { mutableStateOf<MessageDetailTarget?>(null) }
     var filteredDetail by remember { mutableStateOf<FilteredDetailTarget?>(null) }
-    // 电子证明：原生页面，从顶栏胶囊原位形变展开；打开时拉取（已有结果不重复请求）
+    // 电子证明：原生页面，可从功能页 Bento 磁贴或成绩 / 学业顶栏胶囊原位形变展开；打开时拉取（已有结果不重复请求）
     var certificateOrigin by remember { mutableStateOf<Rect?>(null) }
+    var certificateLiveOrigin by remember { mutableStateOf<(() -> Rect)?>(null) }
     var certificateOpen by remember { mutableStateOf(false) }
-    val openCertificate: (Rect) -> Unit = { rect ->
+    var certificateFromBento by remember { mutableStateOf(false) }
+    var certificateCovering by remember { mutableStateOf(false) }
+    val openCertificateFromChip: (Rect) -> Unit = { rect ->
         if (!certificateOpen) {
             certificateOrigin = rect
+            certificateLiveOrigin = null
+            certificateFromBento = false
+            certificateCovering = false
             certificateOpen = true
             viewModel.refreshCertificate()
         }
+    }
+    val openCertificateFromBento: (() -> Rect) -> Unit = { getRect ->
+        if (!certificateOpen) {
+            certificateOrigin = getRect()
+            certificateLiveOrigin = getRect
+            certificateFromBento = true
+            certificateCovering = false
+            certificateOpen = true
+            viewModel.refreshCertificate()
+        }
+    }
+    // 教学评价与教材信息：从功能页「教务服务」Bento 磁贴原位形变展开
+    var evaluationOrigin by remember { mutableStateOf<(() -> Rect)?>(null) }
+    var evaluationCovering by remember { mutableStateOf(false) }
+    val openEvaluation: (() -> Rect) -> Unit = { getRect ->
+        if (evaluationOrigin == null) {
+            evaluationCovering = false
+            evaluationOrigin = getRect
+            if (evaluation.courses.isEmpty() && !evaluation.loading) viewModel.evaluationVm.refresh()
+        }
+    }
+    var textbookOrigin by remember { mutableStateOf<(() -> Rect)?>(null) }
+    var textbookCovering by remember { mutableStateOf(false) }
+    val openTextbooks: (() -> Rect) -> Unit = { getRect ->
+        if (textbookOrigin == null) {
+            textbookCovering = false
+            textbookOrigin = getRect
+            viewModel.refreshTextbooks(force = false, silent = true)
+        }
+    }
+    val hiddenService = when {
+        evaluationCovering -> HubService.EVALUATION
+        textbookCovering -> HubService.TEXTBOOKS
+        certificateCovering && certificateFromBento -> HubService.CERTIFICATE
+        else -> null
     }
     val scope = rememberCoroutineScope()
     // 课表入场进度放在根级：切标签页离开再回来不重播。写法同登录页错峰入场（延迟 60 + 60·i ms，只做位移）
@@ -211,10 +258,12 @@ fun ScnuRoot(
             }
         }
     }
-    // 功能页卡片形变进度：提升到根级，底栏与底部渐隐按同一进度位移
+    // 全屏浮层形变进度：提升到根级，底栏与底部渐隐取最大值同步位移
     val hubProgress = remember { Animatable(0f, visibilityThreshold = AppMotion.PreciseThreshold) }
-    // 消息全屏页形变进度：同样提升到根级，底栏与底部渐隐取两者较大值位移
     val messagesProgress = remember { Animatable(0f, visibilityThreshold = AppMotion.PreciseThreshold) }
+    val evaluationProgress = remember { Animatable(0f, visibilityThreshold = AppMotion.PreciseThreshold) }
+    val textbookProgress = remember { Animatable(0f, visibilityThreshold = AppMotion.PreciseThreshold) }
+    val certificateProgress = remember { Animatable(0f, visibilityThreshold = AppMotion.PreciseThreshold) }
     val navInsets = WindowInsets.navigationBars
     val glassBackdrop = rememberLayerBackdrop()
     val ambientBackdrop = rememberLayerBackdrop()
@@ -328,9 +377,16 @@ fun ScnuRoot(
                         }
                     },
                     hiddenCard = if (hubCovering) expanded?.card else null,
+                    hiddenService = hiddenService,
                     onRequestTermPicker = openTermPicker,
+                    onOpenEvaluation = openEvaluation,
+                    onOpenTextbooks = openTextbooks,
+                    onOpenCertificate = openCertificateFromBento,
                     academic = academic,
                     evaluation = evaluation,
+                    textbooks = textbooks,
+                    textbookLoading = textbookLoading,
+                    certificate = certificate,
                     loading = hubLoading,
                     errors = hubErrors,
                     onRetry = viewModel::retryHub
@@ -396,22 +452,54 @@ fun ScnuRoot(
                 academicLoading = academicLoading,
                 onRefreshAcademic = { viewModel.refreshAcademic() },
                 secondClass = secondClass,
-                onOpenCertificate = openCertificate,
+                onOpenCertificate = openCertificateFromChip,
                 loading = hubLoading,
                 errors = hubErrors,
                 onRetry = viewModel::retryHub,
                 gradeDetails = gradeDetails,
                 gradeDetailLoading = gradeDetailLoading,
                 gradeDetailErrors = gradeDetailErrors,
-                onLoadGradeDetail = viewModel::loadGradeDetail,
-                evaluation = evaluation,
-                onOpenEvalCourse = { course, rect ->
+                onLoadGradeDetail = viewModel::loadGradeDetail
+            )
+        }
+
+        // 教学评价全屏页：从功能页「教务服务」Bento 磁贴原位形变展开
+        evaluationOrigin?.let { originFn ->
+            RootEvaluationOverlay(
+                origin = originFn,
+                progress = evaluationProgress,
+                state = evaluation,
+                onOpenCourse = { course, rect ->
                     if (evaluationForm == null) {
                         evalFormOrigin = rect
                         viewModel.evaluationVm.open(course)
                     }
                 },
-                onRefreshEvaluation = viewModel.evaluationVm::refresh
+                onRefresh = viewModel.evaluationVm::refresh,
+                onCoverChange = { evaluationCovering = it },
+                onDismiss = {
+                    evaluationCovering = false
+                    evaluationOrigin = null
+                }
+            )
+        }
+
+        // 教材信息全屏页（只读）：从功能页「教务服务」Bento 磁贴原位形变展开
+        textbookOrigin?.let { originFn ->
+            RootTextbookOverlay(
+                origin = originFn,
+                progress = textbookProgress,
+                term = selectedTerm,
+                textbooks = textbooks,
+                loading = textbookLoading,
+                error = textbookError,
+                onRequestTermPicker = openTermPicker,
+                onRefresh = { viewModel.refreshTextbooks(force = true, silent = false) },
+                onCoverChange = { textbookCovering = it },
+                onDismiss = {
+                    textbookCovering = false
+                    textbookOrigin = null
+                }
             )
         }
 
@@ -454,17 +542,25 @@ fun ScnuRoot(
             )
         }
 
-        // 电子证明全屏页：盖在成绩 / 学业全屏页之上，收回落到顶栏胶囊
+        // 电子证明全屏页：可盖在功能页或成绩 / 学业全屏页之上，收回落回来源磁贴或顶栏胶囊
         if (certificateOpen) {
             RootCertificateOverlay(
                 origin = certificateOrigin,
+                liveOrigin = certificateLiveOrigin,
+                fromBento = certificateFromBento,
+                onCoverChange = { certificateCovering = it },
                 state = certificate,
                 previews = certificatePreviews,
                 downloads = certificateDownloads,
                 onRefresh = { viewModel.refreshCertificate(force = true) },
                 onLoadPreview = viewModel::loadCertificatePreview,
                 onDownloadRecord = viewModel::downloadCertificateRecord,
-                onDismiss = { certificateOpen = false }
+                onDismiss = {
+                    certificateCovering = false
+                    certificateOpen = false
+                },
+                progress = certificateProgress,
+                startCorner = if (certificateFromBento) 22.dp else 16.dp
             )
         }
         }
@@ -477,7 +573,14 @@ fun ScnuRoot(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .graphicsLayer {
-                    translationY = maxOf(hubProgress.value, messagesProgress.value) * size.height
+                    val p = maxOf(
+                        hubProgress.value,
+                        messagesProgress.value,
+                        evaluationProgress.value,
+                        textbookProgress.value,
+                        certificateProgress.value
+                    )
+                    translationY = p * size.height
                     compositingStrategy = CompositingStrategy.Offscreen
                 }
                 .drawWithContent {
@@ -515,7 +618,14 @@ fun ScnuRoot(
                     .navigationBarsPadding()
                     .padding(bottom = 18.dp)
                     .graphicsLayer {
-                        translationY = maxOf(hubProgress.value, messagesProgress.value) *
+                        val p = maxOf(
+                            hubProgress.value,
+                            messagesProgress.value,
+                            evaluationProgress.value,
+                            textbookProgress.value,
+                            certificateProgress.value
+                        )
+                        translationY = p *
                             (size.height + 18.dp.toPx() + navInsets.getBottom(this))
                     }
             )
@@ -618,7 +728,7 @@ fun ScnuRoot(
         }
 
         // 顶部状态胶囊：同步中 / 学期查询中（胶囊从中心生长，无淡入淡出）
-        val inHub = expanded != null || currentTab == RootTab.HUB
+        val inHub = expanded != null || evaluationOrigin != null || textbookOrigin != null || certificateOpen || currentTab == RootTab.HUB
         val status = busy?.takeUnless { inHub && it.contains("同步") }
             ?: if (!inHub && termLoading) "正在查询 ${selectedTerm.shortLabel}" else null
         var shownStatus by remember { mutableStateOf("") }

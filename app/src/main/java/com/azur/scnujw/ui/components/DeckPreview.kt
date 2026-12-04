@@ -51,6 +51,7 @@ fun DeckPreviewHeader(
     value: String,
     unit: String? = null,
     meta: String? = null,
+    metaColor: Color = ColorTokens.TextMeta,
     trailing: (@Composable () -> Unit)? = null
 ) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
@@ -96,7 +97,7 @@ fun DeckPreviewHeader(
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = meta,
-                        style = ScnuType.numeric(fontSize = 11.5.sp, color = ColorTokens.TextMeta),
+                        style = ScnuType.numeric(fontSize = 11.5.sp, color = metaColor),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.End,
@@ -108,7 +109,11 @@ fun DeckPreviewHeader(
             Spacer(Modifier.width(12.dp))
             Text(
                 text = meta,
-                style = ScnuType.numeric(fontSize = 11.5.sp, color = ColorTokens.TextMeta),
+                style = ScnuType.numeric(
+                    fontSize = 11.5.sp,
+                    fontWeight = if (metaColor != ColorTokens.TextMeta) FontWeight.Medium else FontWeight.Normal,
+                    color = metaColor
+                ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.End,
@@ -118,16 +123,38 @@ fun DeckPreviewHeader(
     }
 }
 
-/** 头部与列表之间的发丝线：上 12dp / 下 2dp。 */
+/** 头部与列表之间的发丝线（上 12dp / 下 2dp）；传入 [progress] 时在同一高度内化为极细进度条。 */
 @Composable
-fun DeckPreviewDivider() {
-    Box(
-        modifier = Modifier
-            .padding(top = 12.dp, bottom = 2.dp)
-            .fillMaxWidth()
-            .height(0.5.dp)
-            .background(ColorTokens.Hairline)
-    )
+fun DeckPreviewDivider(progress: Float? = null) {
+    if (progress != null) {
+        val clamped = progress.coerceIn(0f, 1f)
+        Box(
+            modifier = Modifier
+                .padding(top = 10.dp, bottom = 2.dp)
+                .fillMaxWidth()
+                .height(2.5.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(ColorTokens.GlassControl)
+        ) {
+            if (clamped > 0f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(clamped)
+                        .height(2.5.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(ColorTokens.TextPrimary.copy(alpha = 0.72f))
+                )
+            }
+        }
+    } else {
+        Box(
+            modifier = Modifier
+                .padding(top = 12.dp, bottom = 2.dp)
+                .fillMaxWidth()
+                .height(0.5.dp)
+                .background(ColorTokens.Hairline)
+        )
+    }
 }
 
 /**

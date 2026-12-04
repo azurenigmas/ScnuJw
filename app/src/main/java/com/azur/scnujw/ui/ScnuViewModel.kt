@@ -25,6 +25,7 @@ import com.azur.scnujw.data.local.JwxtMessage
 import com.azur.scnujw.data.local.MoodleFile
 import com.azur.scnujw.data.local.Quiz
 import com.azur.scnujw.data.local.SecondClassGrade
+import com.azur.scnujw.data.local.Textbook
 import com.azur.scnujw.data.network.GradeDetailItem
 import com.azur.scnujw.data.update.AppUpdater
 import com.azur.scnujw.ui.screens.HubCard
@@ -195,6 +196,23 @@ class ScnuViewModel(private val app: ScnuApplication) : AndroidViewModel(app) {
     val filteredCourses: StateFlow<List<FilteredCourse>> = container.extras.observeFiltered()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** 教材基础信息（N253545，只读，跟随当前选中学期过滤）。 */
+    private val allTextbooks: StateFlow<List<Textbook>> = container.extras.observeTextbooks()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val textbooks: StateFlow<List<Textbook>> = combine(allTextbooks, _selectedTerm) { list, term ->
+        list.filter { it.xnm == term.xnm && it.xqm == term.xqm }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _textbookLoading = MutableStateFlow(false)
+    val textbookLoading: StateFlow<Boolean> = _textbookLoading.asStateFlow()
+
+    private val _textbookError = MutableStateFlow<String?>(null)
+    val textbookError: StateFlow<String?> = _textbookError.asStateFlow()
+
+    /** 已拉取过的教材学期：避免每次打开重复发请求，手动刷新传 force=true。 */
+    private val loadedTextbookTerms = mutableSetOf<Term>()
+
     /** 可选学期：当前学期起往前，截止到入学年份（学号前四位），最多 8 个。 */
     val terms: StateFlow<List<Term>> = _session.map { state ->
         val id = (state as? SessionState.LoggedIn)?.studentId.orEmpty()
@@ -359,10 +377,11 @@ class ScnuViewModel(private val app: ScnuApplication) : AndroidViewModel(app) {
         }
     }
 
-    /** 同步之后：刷新桌面小组件；有新成绩或学业情况从未拉取过时静默重拉学业情况；重新探测学生评价。 */
+    /** 同步之后：刷新桌面小组件；有新成绩或学业情况从未拉取过时静默重拉学业情况；重新探测学生评价与本学期教材。 */
     private fun afterSync(outcome: SyncOutcome?) {
         com.azur.scnujw.widget.WidgetUpdater.refreshAll(app)
         probeEvaluation()
+        refreshTextbooks(term = currentTerm, force = true, silent = true)
         if (outcome == null) return
         if (outcome.academicStale || academicOverview.value == null) refreshAcademic(silent = true)
     }
@@ -434,6 +453,38 @@ class ScnuViewModel(private val app: ScnuApplication) : AndroidViewModel(app) {
 
     /** 刷新评教列表与统计（静默）；失败时保留上一次结果。 */
     fun probeEvaluation() = evaluationVm.refresh()
+
+    /**
+     * 拉取教材基础信息（只读）。
+     * [force] 为 false 时，若该学期已拉取过且无报错则不重复请求；[silent] 为 true 时静默刷新不弹提示。
+     */
+    fun refreshTextbooks(
+        term: Term = _selectedTerm.value,
+        force: Boolean = false,
+        silent: Boolean = true
+    ) {
+        if (_textbookLoading.value) return
+        if (!force && term in loadedTextbookTerms && _textbookError.value == null) return
+        viewModelScope.launch {
+            _textbookLoading.value = true
+            _textbookError.value = null
+            val result = runCatching { container.extras.refreshTextbooks(term) }
+            _textbookLoading.value = false
+            if (_session.value !is SessionState.LoggedIn) return@launch
+            result.fold(
+                onSuccess = {
+                    loadedTextbookTerms += term
+                    if (!silent) _message.value = "教材信息已更新"
+                },
+                onFailure = { err ->
+                    val reason = err.message ?: "网络异常"
+                    if (term == _selectedTerm.value) {
+                        _textbookError.value = if (reason.contains("未开放")) reason else "教材信息查询失败：$reason"
+                    }
+                }
+            )
+        }
+    }
 
     /** 当前学期课表导出为 .ics，写入用户选择的位置（系统文件选择器返回的 Uri）。 */
     fun exportTimetable(uri: Uri) {
@@ -551,13 +602,14 @@ class ScnuViewModel(private val app: ScnuApplication) : AndroidViewModel(app) {
     fun selectTerm(term: Term) {
         if (term == _selectedTerm.value) return
         _selectedTerm.value = term
+        _textbookError.value = null
         viewModelScope.launch { loadTerm(term) }
+        refreshTextbooks(term = term, force = false, silent = true)
     }
 
     fun retryHub(card: HubCard) {
         when (card) {
             HubCard.ACADEMIC -> refreshAcademic()
-            HubCard.EVALUATION -> evaluationVm.refresh()
             HubCard.GRADES, HubCard.EXAMS -> {
                 val term = _selectedTerm.value
                 viewModelScope.launch { loadTerm(term) }
@@ -607,14 +659,10 @@ class ScnuViewModel(private val app: ScnuApplication) : AndroidViewModel(app) {
         container.settings.setNotifyAnnouncements(value)
     }
 
-    fun shiftSemesterStart(days: Long) = container.settings.shiftSemesterStart(days)
     fun resetSemesterStart() = container.settings.resetSemesterStart()
 
-    /** 直接选择开学日：存储层对齐到所在周的周一。 */
+    /** 设定开学首周周一。 */
     fun setSemesterStart(epochDay: Long) = container.settings.setSemesterStart(epochDay)
-
-    /** 「本周是第 N 周」：直接按周次反推开学首周周一。 */
-    fun setCurrentWeek(week: Int) = container.settings.setCurrentWeek(week)
 
     fun download(file: MoodleFile) {
         val state = container.downloads.stateOf(file.id)
@@ -691,6 +739,8 @@ class ScnuViewModel(private val app: ScnuApplication) : AndroidViewModel(app) {
         _syncFailureSummary.value = null
         _gradeDetails.value = emptyMap()
         _gradeDetailErrors.value = emptyMap()
+        _textbookError.value = null
+        loadedTextbookTerms.clear()
         evaluationVm.clear()
         _session.value = SessionState.LoggedOut
         // 退出动画已在主界面播完；不再写入 toast，避免下次登录后残留「已退出登录」

@@ -85,7 +85,7 @@ fun MessagesImmersiveList(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+                .padding(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
             contentAlignment = Alignment.CenterEnd
         ) {
             MinimalSegmented(

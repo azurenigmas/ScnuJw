@@ -7,6 +7,7 @@ import com.azur.scnujw.data.local.CurriculumNode
 import com.azur.scnujw.data.local.FilteredCourse
 import com.azur.scnujw.data.local.JwxtMessage
 import com.azur.scnujw.data.local.SecondClassGrade
+import com.azur.scnujw.data.local.Textbook
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -451,6 +452,176 @@ class JwxtExtrasApi(
             saved = count(text, """已?保存\D{0,6}(\d+)"""),
             submitted = count(text, """已?提交\D{0,6}(\d+)""")
         )
+    }
+
+    // ---------------------------------------------------------------- 教材信息（只读）
+
+    /**
+     * 只读查询课程教材基础信息（N253545）：仅拉取名称、版本/版次、作者、出版社、ISBN 等信息，
+     * 严格排除任何预订 / 退订 / 保存类接口（只允许 `_cx` 查询端点）。
+     */
+    suspend fun fetchTextbooks(term: Term): List<Textbook> = withContext(Dispatchers.IO) {
+        val page = "$base/jcydgl/xsjcyd_cxXsjcydIndex.html?gnmkdm=N253545&layout=default"
+        val html = get(session.businessClient, page)
+        if (looksLikeLogin(html)) error("教务会话已失效，请重新登录")
+        DebugDump.once("textbook_page", page, html, secrets())
+
+        val doc = Jsoup.parse(html, page)
+        val pageText = doc.text()
+
+        // 同时扫描页面内联脚本与同模块外部 JS 中的只读 `_cx` 接口
+        val scriptSource = buildString {
+            append(html)
+            doc.select("script[src]").map { it.absUrl("src") }
+                .filter { src -> src.contains("jcyd", ignoreCase = true) || src.contains("xsjc", ignoreCase = true) }
+                .distinct()
+                .take(3)
+                .forEach { src ->
+                    runCatching {
+                        val js = get(session.businessClient, src)
+                        DebugDump.once("textbook_js", src, js, secrets())
+                        append('\n').append(js)
+                    }
+                }
+        }
+
+        val discovered = discoverActions(scriptSource)
+            .filter { url ->
+                (url.contains("xsjcyd_cx", true) || url.contains("jcydgl/", true)) &&
+                    !url.contains("layout=default", true)
+            }
+            .map { url ->
+                val withQuery = if (url.contains("doType=", true)) url else {
+                    if (url.contains("?")) "$url&doType=query" else "$url?doType=query"
+                }
+                if (withQuery.contains("gnmkdm=", true)) withQuery else "$withQuery&gnmkdm=N253545"
+            }
+
+        val endpoints = (
+            discovered + listOf(
+                "$base/jcydgl/xsjcyd_cxXsjcydIndex.html?doType=query&gnmkdm=N253545",
+                "$base/jcydgl/xsjcyd_cxXsjcyd.html?doType=query&gnmkdm=N253545",
+                "$base/jcydgl/xsjcyd_cxXsjcydxx.html?doType=query&gnmkdm=N253545",
+                "$base/jcydgl/xsjcyd_cxXsjcydList.html?doType=query&gnmkdm=N253545"
+            )
+            ).distinct()
+
+        var lastError: Throwable? = null
+        for (url in endpoints) {
+            val result = runCatching {
+                val form = jqGridForm(
+                    extra = listOf(
+                        "xnm" to term.xnm,
+                        "xqm" to term.xqm,
+                        "jc" to "",
+                        "kcmc" to ""
+                    ),
+                    showCount = 100
+                )
+                val body = post(session.businessClient, url, form, page)
+                DebugDump.once("textbooks", url, body, secrets())
+                parseTextbooks(extractArray(parseJson(body)), term)
+            }
+            if (result.isSuccess) return@withContext result.getOrThrow()
+            lastError = result.exceptionOrNull()
+        }
+
+        // 若页面直接以静态表格输出教材信息，尝试从 HTML 兜底解析
+        val fromTable = parseTextbooksFromHtml(doc, term)
+        if (fromTable.isNotEmpty()) return@withContext fromTable
+
+        if (pageText.contains("未开放") || pageText.contains("不在教材") || pageText.contains("暂未开放")) {
+            error("教材信息暂未开放")
+        }
+        throw lastError ?: IllegalStateException("教材信息查询失败")
+    }
+
+    private fun parseTextbooks(array: JsonArray, fallbackTerm: Term): List<Textbook> = array.mapNotNull { element ->
+        val item = element.objOrNull() ?: return@mapNotNull null
+        val bookName = jwxt.clean(item.text("jcmc", "JCMC", "sm", "SM", "jc", "JC", "jc_mc", "bookName"))
+        val courseName = jwxt.clean(item.text("kcmc", "KCMC", "kc", "KC", "kc_mc"))
+        if (bookName.isBlank() && courseName.isBlank()) return@mapNotNull null
+
+        val codeYear = item.text("xnm", "XNM").takeIf { Regex("""\d{4}""").matches(it) } ?: fallbackTerm.xnm
+        val codeSemester = item.text("xqm", "XQM").takeIf { it == "3" || it == "12" || it == "16" } ?: fallbackTerm.xqm
+        val courseCode = item.text("kch", "KCH", "kcdm", "KCDM", "kch_id")
+        val className = jwxt.clean(item.text("jxbmc", "JXBMC", "jxb", "JXB"))
+        val teacher = jwxt.clean(item.text("jsxm", "JSXM", "jzgmc", "JZGMC", "rkjs", "RKJS", "xm", "XM"))
+        val author = jwxt.clean(item.text("zz", "ZZ", "zb", "ZB", "jczz", "JCZZ", "bzz", "BZZ", "zbr", "ZBR", "dyzz", "DYZZ"))
+        val publisher = jwxt.clean(item.text("cbs", "CBS", "cbsmc", "CBSMC", "jccbs", "JCCBS", "cbdw", "CBDW"))
+        val edition = jwxt.clean(item.text("bb", "BB", "bc", "BC", "jcbb", "JCBB", "bcmc", "BCMC", "bbh", "BBH", "cbbbh", "CBBBH"))
+        val isbn = jwxt.clean(item.text("isbn", "ISBN", "sh", "SH", "jcsh", "JCSH", "jcbh", "JCBH", "cbh", "CBH"))
+        val publishDate = jwxt.clean(item.text("cbsj", "CBSJ", "cbny", "CBNY", "cbrq", "CBRQ", "cbnf", "CBNF"))
+        val price = jwxt.clean(item.text("dj", "DJ", "jcdj", "JCDJ", "jg", "JG", "lsj", "LSJ"))
+        val category = jwxt.clean(item.text("jclb", "JCLB", "jclbmc", "JCLBMC", "jclx", "JCLX", "jclxmc", "JCLXMC", "jcxz", "JCXZ", "jcxzmc", "JCXZMC"))
+
+        val displayBook = bookName.ifBlank { "未指定教材" }
+        Textbook(
+            id = "$codeYear|$codeSemester|${courseCode.ifBlank { courseName }}|$displayBook|${isbn.ifBlank { edition }}|$author",
+            xnm = codeYear,
+            xqm = codeSemester,
+            courseName = courseName,
+            courseCode = courseCode,
+            className = className,
+            teacher = teacher,
+            bookName = displayBook,
+            author = author,
+            publisher = publisher,
+            edition = edition,
+            isbn = isbn,
+            publishDate = publishDate,
+            price = price,
+            category = category
+        )
+    }.distinctBy { it.id }
+
+    private fun parseTextbooksFromHtml(doc: org.jsoup.nodes.Document, term: Term): List<Textbook> {
+        val result = mutableListOf<Textbook>()
+        doc.select("table").forEach { table ->
+            val headers = table.select("thead th, tr:first-child th").map { it.text().trim() }
+            if (headers.isEmpty()) return@forEach
+            val bookIdx = headers.indexOfFirst { "教材" in it || "书名" in it }
+            if (bookIdx < 0) return@forEach
+            val courseIdx = headers.indexOfFirst { "课程" in it && "号" !in it && "代码" !in it }
+            val codeIdx = headers.indexOfFirst { "课程号" in it || "课程代码" in it }
+            val teacherIdx = headers.indexOfFirst { "教师" in it }
+            val authorIdx = headers.indexOfFirst { "作者" in it || "主编" in it || "编者" in it }
+            val pubIdx = headers.indexOfFirst { "出版社" in it }
+            val edIdx = headers.indexOfFirst { "版次" in it || "版本" in it }
+            val isbnIdx = headers.indexOfFirst { "ISBN" in it.uppercase() || "书号" in it }
+            val dateIdx = headers.indexOfFirst { "出版" in it && ("时间" in it || "日期" in it || "年月" in it) }
+            val priceIdx = headers.indexOfFirst { "定价" in it || "单价" in it || "价格" in it }
+            val catIdx = headers.indexOfFirst { "类别" in it || "类型" in it || "性质" in it }
+
+            table.select("tbody tr").forEachIndexed { idx, row ->
+                val cells = row.select("td").map { jwxt.clean(it.text()) }
+                fun cell(i: Int) = if (i in cells.indices) cells[i] else ""
+                val bookName = cell(bookIdx)
+                val courseName = cell(courseIdx)
+                if (bookName.isBlank() && courseName.isBlank()) return@forEachIndexed
+                val edition = cell(edIdx)
+                val isbn = cell(isbnIdx)
+                val author = cell(authorIdx)
+                result += Textbook(
+                    id = "${term.xnm}|${term.xqm}|${cell(codeIdx).ifBlank { courseName }}|${bookName.ifBlank { "row$idx" }}|${isbn.ifBlank { edition }}|$author",
+                    xnm = term.xnm,
+                    xqm = term.xqm,
+                    courseName = courseName,
+                    courseCode = cell(codeIdx),
+                    className = "",
+                    teacher = cell(teacherIdx),
+                    bookName = bookName.ifBlank { "未指定教材" },
+                    author = author,
+                    publisher = cell(pubIdx),
+                    edition = edition,
+                    isbn = isbn,
+                    publishDate = cell(dateIdx),
+                    price = cell(priceIdx),
+                    category = cell(catIdx)
+                )
+            }
+        }
+        return result.distinctBy { it.id }
     }
 
     // ---------------------------------------------------------------- 工具

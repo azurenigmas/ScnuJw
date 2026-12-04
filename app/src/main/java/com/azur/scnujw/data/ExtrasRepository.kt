@@ -8,6 +8,7 @@ import com.azur.scnujw.data.local.FilteredCourse
 import com.azur.scnujw.data.local.JwxtMessage
 import com.azur.scnujw.data.local.SecondClassGrade
 import com.azur.scnujw.data.local.SyncDiff
+import com.azur.scnujw.data.local.Textbook
 import com.azur.scnujw.data.network.EvaluationStatus
 import com.azur.scnujw.data.network.JwxtExtrasApi
 import kotlinx.coroutines.Dispatchers
@@ -80,4 +81,13 @@ class ExtrasRepository(
     }
 
     suspend fun probeEvaluation(): EvaluationStatus = api.probeEvaluation()
+
+    fun observeTextbooks(): Flow<List<Textbook>> = db.textbookDao().observeAll()
+
+    /** 课程教材基础信息（只读，按学期落库）。 */
+    suspend fun refreshTextbooks(term: Term): Int = withContext(Dispatchers.IO) {
+        val items = api.fetchTextbooks(term)
+        db.textbookDao().replaceForTerm(term.xnm, term.xqm, items)
+        items.size
+    }
 }

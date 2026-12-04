@@ -1,5 +1,7 @@
 package com.azur.scnujw.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,12 +51,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.azur.scnujw.data.network.EvalCourse
 import com.azur.scnujw.data.network.EvalIndicator
 import com.azur.scnujw.ui.EvalCommentLimit
 import com.azur.scnujw.ui.EvalFormState
+import com.azur.scnujw.ui.EvaluationUiState
 import com.azur.scnujw.ui.fullAgreeScores
 import com.azur.scnujw.ui.icons.Glyph
+import com.azur.scnujw.ui.screens.EvaluationImmersiveList
+import com.azur.scnujw.ui.screens.HubService
+import com.azur.scnujw.ui.screens.LocalDetailTopInset
+import com.azur.scnujw.ui.screens.ServiceTileMorphStart
 import com.azur.scnujw.ui.screens.TopBarChip
+import com.azur.scnujw.ui.screens.TopBarRefreshButton
 import com.azur.scnujw.ui.theme.AppMotion
 import com.azur.scnujw.ui.theme.ColorTokens
 import com.azur.scnujw.ui.theme.ScnuType
@@ -63,6 +73,80 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 /** 一行最多放的评分选项数：5 个等级正好一行。 */
 private const val OptionsPerRow = 5
+
+/**
+ * 教学评价列表全屏页：从功能页「教务服务」Bento 磁贴原位形变展开，收回落回磁贴。
+ */
+@Composable
+fun RootEvaluationOverlay(
+    origin: () -> Rect,
+    progress: Animatable<Float, AnimationVector1D>,
+    state: EvaluationUiState,
+    onOpenCourse: (EvalCourse, Rect) -> Unit,
+    onRefresh: () -> Unit,
+    onCoverChange: (Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    MorphOverlay(
+        origin = origin(),
+        liveOrigin = origin,
+        onDismissed = onDismiss,
+        containerModifier = Modifier.fillMaxSize(),
+        containerColor = ColorTokens.CardSurface.copy(alpha = DeckGlassAlpha),
+        containerColorEnd = ColorTokens.CanvasBg,
+        containerGlass = LocalAmbientBackdrop.current,
+        veilColor = null,
+        startCorner = 22.dp,
+        endCorner = 0.dp,
+        scrimAlpha = 0.14f,
+        dismissOnScrimTap = false,
+        onCoverChange = onCoverChange,
+        progress = progress,
+        startContent = {
+            ServiceTileMorphStart(service = HubService.EVALUATION, evaluation = state)
+        }
+    ) { close ->
+        val listBackdrop = rememberLayerBackdrop()
+        val barHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 56.dp
+        Box(modifier = Modifier.fillMaxSize()) {
+            CompositionLocalProvider(LocalDetailTopInset provides barHeight) {
+                EvaluationImmersiveList(
+                    state = state,
+                    onOpen = onOpenCourse,
+                    onRetry = onRefresh,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .layerBackdrop(listBackdrop)
+                        .ambientFill(LocalAmbientBackdrop.current)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .liquidGlass(
+                        backdrop = listBackdrop,
+                        shape = RoundedCornerShape(0.dp),
+                        blurRadius = 16.dp,
+                        refractionHeight = 12.dp,
+                        refractionAmount = 16.dp,
+                        surface = ColorTokens.CanvasBg,
+                        surfaceAlpha = 0.72f
+                    )
+                    .statusBarsPadding()
+            ) {
+                DetailTopBar(
+                    title = "教学评价",
+                    onBack = { close.close() },
+                    trailing = { TopBarRefreshButton(loading = state.loading, onClick = onRefresh) }
+                )
+                IndeterminateLine(
+                    visible = state.loading && state.courses.isNotEmpty(),
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
+            }
+        }
+    }
+}
 
 /**
  * 评价表全屏页：从评教列表的课程行原位展开，收回落回该行。

@@ -20,7 +20,8 @@ enum class Glyph {
     DOWNLOAD, CHECK, CHEVRON_LEFT, CHEVRON_RIGHT, CHEVRON_DOWN,
     REFRESH, KEY, CALENDAR, BELL, CLOSE, LINK,
     EYE, EYE_OFF, CHART, CLIPBOARD,
-    EXPORT, SWAP, EVALUATE, FILTER
+    EXPORT, SWAP, EVALUATE, FILTER,
+    BOOK, CERTIFICATE, FOLDER
 }
 
 /**
@@ -321,6 +322,61 @@ fun LinearGlyph(
                     close()
                 }
                 drawPath(funnel, tint, style = stroke)
+            }
+
+            Glyph.BOOK -> {
+                // 教材：摊开的书页，中脊垂直，左右微弧收拢
+                val leftPage = Path().apply {
+                    moveTo(w * 0.50f, h * 0.26f)
+                    quadraticTo(w * 0.34f, h * 0.19f, w * 0.16f, h * 0.23f)
+                    lineTo(w * 0.16f, h * 0.75f)
+                    quadraticTo(w * 0.34f, h * 0.71f, w * 0.50f, h * 0.79f)
+                }
+                val rightPage = Path().apply {
+                    moveTo(w * 0.50f, h * 0.26f)
+                    quadraticTo(w * 0.66f, h * 0.19f, w * 0.84f, h * 0.23f)
+                    lineTo(w * 0.84f, h * 0.75f)
+                    quadraticTo(w * 0.66f, h * 0.71f, w * 0.50f, h * 0.79f)
+                }
+                drawPath(leftPage, tint, style = stroke)
+                drawPath(rightPage, tint, style = stroke)
+                drawLine(tint, Offset(w * 0.50f, h * 0.26f), Offset(w * 0.50f, h * 0.79f), stroke.width, StrokeCap.Round)
+            }
+
+            Glyph.CERTIFICATE -> {
+                // 电子证明：圆角文档 + 两行正文 + 右下角印章圆环
+                val doc = Path().apply {
+                    moveTo(w * 0.52f, h * 0.82f)
+                    lineTo(w * 0.24f, h * 0.82f)
+                    quadraticTo(w * 0.18f, h * 0.82f, w * 0.18f, h * 0.76f)
+                    lineTo(w * 0.18f, h * 0.22f)
+                    quadraticTo(w * 0.18f, h * 0.16f, w * 0.24f, h * 0.16f)
+                    lineTo(w * 0.72f, h * 0.16f)
+                    quadraticTo(w * 0.78f, h * 0.16f, w * 0.78f, h * 0.22f)
+                    lineTo(w * 0.78f, h * 0.50f)
+                }
+                drawPath(doc, tint, style = stroke)
+                drawLine(tint, Offset(w * 0.32f, h * 0.34f), Offset(w * 0.64f, h * 0.34f), stroke.width, StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.32f, h * 0.50f), Offset(w * 0.52f, h * 0.50f), stroke.width, StrokeCap.Round)
+                drawCircle(tint, radius = w * 0.14f, center = Offset(w * 0.70f, h * 0.69f), style = stroke)
+            }
+
+            Glyph.FOLDER -> {
+                // 文件夹：顶部左侧小耳标 + 圆角矩形主体（用于课件）
+                val folder = Path().apply {
+                    moveTo(w * 0.16f, h * 0.30f)
+                    quadraticTo(w * 0.16f, h * 0.22f, w * 0.24f, h * 0.22f)
+                    lineTo(w * 0.42f, h * 0.22f)
+                    lineTo(w * 0.50f, h * 0.32f)
+                    lineTo(w * 0.78f, h * 0.32f)
+                    quadraticTo(w * 0.84f, h * 0.32f, w * 0.84f, h * 0.38f)
+                    lineTo(w * 0.84f, h * 0.72f)
+                    quadraticTo(w * 0.84f, h * 0.78f, w * 0.78f, h * 0.78f)
+                    lineTo(w * 0.22f, h * 0.78f)
+                    quadraticTo(w * 0.16f, h * 0.78f, w * 0.16f, h * 0.72f)
+                    close()
+                }
+                drawPath(folder, tint, style = stroke)
             }
         }
     }

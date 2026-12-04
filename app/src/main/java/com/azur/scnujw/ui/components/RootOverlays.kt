@@ -43,10 +43,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -91,7 +87,7 @@ import com.azur.scnujw.ui.screens.moodleTimeLabel
 import com.azur.scnujw.ui.icons.Glyph
 import com.azur.scnujw.ui.icons.LinearGlyph
 import com.azur.scnujw.ui.screens.HubCard
-import com.azur.scnujw.ui.screens.HubCardPreview
+import com.azur.scnujw.ui.screens.HubCardMorphStart
 import com.azur.scnujw.ui.screens.HubCardTitles
 import com.azur.scnujw.ui.screens.HubImmersiveContent
 import com.azur.scnujw.ui.screens.hasContent
@@ -124,9 +120,7 @@ import com.azur.scnujw.ui.theme.ScnuType
 import com.azur.scnujw.util.DisplayTextFormatter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 import java.util.Locale
 
 /**
@@ -379,8 +373,8 @@ private fun timeRange(course: Course): String {
 }
 
 /**
- * 卡片全屏：从书签卡片原位铺满屏幕，返回时原路缩回卡片。
- * 起点为纯白（与卡片同色），终点为画布色；无白色面纱，收回最后一段与卡片原位交叉。
+ * 卡片全屏：从功能页 Bento 磁贴原位形变铺满屏幕，返回时原路缩回来源磁贴。
+ * 起点与毛玻璃磁贴同材质（环境光毛玻璃 + 22/24dp 圆角），终点为画布色，收回最后一段与磁贴原位交叉。
  */
 @Composable
 fun RootHubOverlay(
@@ -405,9 +399,6 @@ fun RootHubOverlay(
     secondClass: List<com.azur.scnujw.data.local.SecondClassGrade> = emptyList(),
     onOpenCertificate: (Rect) -> Unit = {},
     loading: Map<HubCard, String> = emptyMap(),
-    evaluation: com.azur.scnujw.ui.EvaluationUiState = com.azur.scnujw.ui.EvaluationUiState(),
-    onOpenEvalCourse: (com.azur.scnujw.data.network.EvalCourse, Rect) -> Unit = { _, _ -> },
-    onRefreshEvaluation: () -> Unit = {},
     errors: Map<HubCard, String> = emptyMap(),
     onRetry: (HubCard) -> Unit = {},
     gradeDetails: Map<String, List<GradeDetailItem>> = emptyMap(),
@@ -420,42 +411,30 @@ fun RootHubOverlay(
         liveOrigin = origin,
         onDismissed = onDismiss,
         containerModifier = Modifier.fillMaxSize(),
-        // 起点与功能页卡片同材质：同一环境光源、同表面色与不透明度、同 28dp 圆角
+        // 起点与 Bento 磁贴同材质（环境光毛玻璃 + 同圆角）；传 startContent 走无缝容器形变，零面纱零尾帧闪烁
         containerColor = ColorTokens.CardSurface.copy(alpha = DeckGlassAlpha),
         containerColorEnd = ColorTokens.CanvasBg,
         containerGlass = LocalAmbientBackdrop.current,
         veilColor = null,
-        startCorner = DeckCorner,
+        startCorner = if (card == HubCard.ASSIGNMENTS) 24.dp else 22.dp,
         endCorner = 0.dp,
         scrimAlpha = 0.14f,
         dismissOnScrimTap = false,
         onCoverChange = onCoverChange,
         progress = progress,
-        // 形变起始内容：与功能页卡片同一份预览、同样 18dp 内边距，收回终点与卡片逐像素一致
         startContent = {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .deckCardStroke()
-                    .padding(18.dp)
-            ) {
-                HubCardPreview(
-                    card = card,
-                    term = term,
-                    grades = grades,
-                    exams = exams,
-                    assignments = assignments,
-                    files = files,
-                    announcements = announcements,
-                    quizzes = quizzes,
-                    academic = academic,
-                    onRequestTermPicker = onRequestTermPicker,
-                    loading = loading,
-                    evaluation = evaluation,
-                    errors = errors,
-                    onRetry = onRetry
-                )
-            }
+            HubCardMorphStart(
+                card = card,
+                grades = grades,
+                exams = exams,
+                assignments = assignments,
+                files = files,
+                announcements = announcements,
+                quizzes = quizzes,
+                academic = academic,
+                loading = loading,
+                errors = errors
+            )
         }
     ) { close ->
         // 列表铺满浮层、从玻璃顶栏下方滚过；顶栏取列表画面做液态玻璃，并自己让出状态栏
@@ -476,8 +455,6 @@ fun RootHubOverlay(
                     academic = academic,
                     secondClass = secondClass,
                     loading = loading,
-                    evaluation = evaluation,
-                    onOpenEvalCourse = onOpenEvalCourse,
                     errors = errors,
                     onRetry = onRetry,
                     gradeDetails = gradeDetails,
@@ -521,15 +498,14 @@ fun RootHubOverlay(
                                 Spacer(Modifier.width(8.dp))
                                 TopBarRefreshButton(loading = academicLoading, onClick = onRefreshAcademic)
                             }
-                            HubCard.EVALUATION -> TopBarRefreshButton(loading = evaluation.loading, onClick = onRefreshEvaluation)
                             else -> Text(text = "本学期", style = ScnuType.Caption)
                         }
                     }
                 )
                 // 加载中（读库 / 同步 / 学期查询 / 学业慢接口）：顶栏下沿 2dp 不定进度线，已有内容照常显示
                 IndeterminateLine(
-                    visible = card.hasContent(grades, exams, assignments, files, announcements, quizzes, academic, evaluation) &&
-                        (loading.containsKey(card) || (card == HubCard.EVALUATION && evaluation.loading)),
+                    visible = card.hasContent(grades, exams, assignments, files, announcements, quizzes, academic) &&
+                        loading.containsKey(card),
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
             }
@@ -903,10 +879,8 @@ private fun WeekCell(
 }
 
 /**
- * 开学日期：贴底玻璃抽屉内放 Material3 DatePicker，直接选开学日，不再由「本周是第几周」反推。
- * 选中日由存储层对齐到所在周周一；「完成」才写入，「恢复默认」回到学期默认推算。每个学期独立保存。
+ * 开学日期（周一专属）：开学首周恒为周一，左右按周步进（±7 天）并实时预览当前周次。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RootSemesterCalibratorOverlay(
     startDate: LocalDate,
@@ -915,6 +889,9 @@ fun RootSemesterCalibratorOverlay(
     onReset: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val defaultMonday = remember { LocalDate.ofEpochDay(SemesterMath.defaultSemesterStartEpochDay()) }
+    var selected by remember(startDate) { mutableStateOf(SemesterMath.mondayOf(startDate)) }
+
     MorphOverlay(
         origin = null,
         onDismissed = onDismiss,
@@ -930,6 +907,11 @@ fun RootSemesterCalibratorOverlay(
         endCorner = 28.dp,
         scrimAlpha = 0.24f
     ) { close ->
+        val daysLeft = SemesterMath.daysUntilStart(selected.toEpochDay())
+        val previewWeek = SemesterMath.weekOf(selected.toEpochDay())
+        val previewHint = if (daysLeft > 0L) "距开学还有 $daysLeft 天" else "按此计算，本周为第 $previewWeek 周"
+        val isCustom = selected != defaultMonday
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -948,10 +930,10 @@ fun RootSemesterCalibratorOverlay(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("开学日期", style = ScnuType.Title, modifier = Modifier.weight(1f))
                 Text(
-                    text = if (custom) "已手动校准" else "默认推算",
+                    text = if (isCustom) "已手动调整" else "默认周一",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
-                    color = if (custom) ColorTokens.TextPrimary else ColorTokens.TextSecondary,
+                    color = if (isCustom) ColorTokens.TextPrimary else ColorTokens.TextSecondary,
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
                         .background(ColorTokens.GlassControl)
@@ -960,38 +942,70 @@ fun RootSemesterCalibratorOverlay(
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "选择开学日，所在周的周一记为第 1 周",
+                text = "第 1 周固定从周一算起，左右按周调整",
                 style = ScnuType.Subhead
             )
-            Spacer(Modifier.height(8.dp))
-            // DatePicker 的日期按 UTC 零点毫秒计
-            val pickerState = rememberDatePickerState(
-                initialSelectedDateMillis = startDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-            )
-            DatePicker(
-                state = pickerState,
-                title = null,
-                headline = null,
-                showModeToggle = false,
-                // 透明底：直接坐在玻璃抽屉上；选中日与按钮同为墨黑
-                colors = DatePickerDefaults.colors(
-                    containerColor = Color.Transparent,
-                    selectedDayContainerColor = ColorTokens.TextPrimary,
-                    selectedDayContentColor = Color.White,
-                    todayContentColor = ColorTokens.TextPrimary,
-                    todayDateBorderColor = ColorTokens.TextPrimary
-                )
-            )
-            Spacer(Modifier.height(12.dp))
+
+            Spacer(Modifier.height(18.dp))
+
+            // 按周步进主卡片：始终落在周一，实时反馈周次
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(ColorTokens.GlassRow)
+                    .border(0.5.dp, ColorTokens.CardStroke, RoundedCornerShape(18.dp))
+                    .padding(horizontal = 12.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StepButton(glyph = Glyph.CHEVRON_LEFT, enabled = true) {
+                    selected = selected.minusWeeks(1)
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "${selected.year}年${selected.monthValue}月${selected.dayOfMonth}日",
+                            style = ScnuType.numeric(
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = ColorTokens.TextPrimary,
+                                lineHeight = 24.sp
+                            )
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "周一",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = ColorTokens.TextSecondary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(ColorTokens.GlassControl)
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = previewHint,
+                        style = ScnuType.numeric(fontSize = 12.sp, color = ColorTokens.TextMeta)
+                    )
+                }
+                StepButton(glyph = Glyph.CHEVRON_RIGHT, enabled = true) {
+                    selected = selected.plusWeeks(1)
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SheetButton("恢复默认", filled = false, enabled = custom, modifier = Modifier.weight(1f)) {
+                SheetButton("恢复默认", filled = false, enabled = custom || isCustom, modifier = Modifier.weight(1f)) {
                     onReset()
                     close.close()
                 }
                 SheetButton("完成", filled = true, modifier = Modifier.weight(1f)) {
-                    pickerState.selectedDateMillis?.let { ms ->
-                        onPick(Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate())
-                    }
+                    onPick(selected)
                     close.close()
                 }
             }

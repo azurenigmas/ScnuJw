@@ -47,17 +47,12 @@ class SettingsStore(context: Context) {
     fun markSynced(at: Long = System.currentTimeMillis()) = persist(_state.value.copy(lastSyncAt = at))
     fun markRailHintSeen() = persist(_state.value.copy(railHintSeen = true))
 
-    /** 直接设定开学首周周一（自动对齐到周一）。 */
+    /** 直接设定开学首周周一（非周一自动对齐到所在周周一）。 */
     fun setSemesterStart(epochDay: Long) {
         val monday = SemesterMath.mondayOf(LocalDate.ofEpochDay(epochDay)).toEpochDay()
         val default = SemesterMath.defaultSemesterStartEpochDay(term)
         persist(_state.value.copy(semesterStartEpochDay = monday, semesterStartCustom = monday != default))
     }
-
-    /** 设定「本周是第 [week] 周」。 */
-    fun setCurrentWeek(week: Int) = setSemesterStart(SemesterMath.startForWeek(week))
-
-    fun shiftSemesterStart(days: Long) = setSemesterStart(_state.value.semesterStartEpochDay + days)
 
     fun resetSemesterStart() = persist(
         _state.value.copy(

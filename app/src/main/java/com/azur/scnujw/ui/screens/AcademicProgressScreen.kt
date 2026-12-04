@@ -120,7 +120,11 @@ fun AcademicCardContent(overview: AcademicOverview?, nodes: List<CurriculumNode>
                 ).filterNotNull().joinToString(" · ").ifBlank { null }
             }
         )
-        DeckPreviewDivider()
+        DeckPreviewDivider(
+            progress = overview?.takeIf { it.requiredCredits > 0 }?.let {
+                (it.earnedCredits / it.requiredCredits).toFloat().coerceIn(0f, 1f)
+            }
+        )
 
         DeckBody(
             isEmpty = overview == null || preview.isEmpty(),

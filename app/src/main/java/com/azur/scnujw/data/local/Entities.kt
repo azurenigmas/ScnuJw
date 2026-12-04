@@ -228,6 +228,28 @@ data class FilteredCourse(
 )
 
 /**
+ * 课程教材基础信息（N253545，只读展示教材名称、版本/版次、作者、出版社、ISBN 等，不提供预订渠道）。
+ */
+@Entity(tableName = "textbooks")
+data class Textbook(
+    @PrimaryKey val id: String,
+    val xnm: String,
+    val xqm: String,
+    val courseName: String,
+    val courseCode: String,
+    val className: String,
+    val teacher: String,
+    val bookName: String,
+    val author: String,
+    val publisher: String,
+    val edition: String,
+    val isbn: String,
+    val publishDate: String,
+    val price: String,
+    val category: String
+)
+
+/**
  * 一次同步得到的新增项集合，用于通知差量。
  */
 data class SyncDiff(

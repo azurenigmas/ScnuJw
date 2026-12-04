@@ -35,14 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.azur.scnujw.data.network.EvalCourse
 import com.azur.scnujw.ui.EvaluationUiState
-import com.azur.scnujw.ui.components.DeckBody
-import com.azur.scnujw.ui.components.DeckMoreHint
-import com.azur.scnujw.ui.components.DeckPreviewDivider
-import com.azur.scnujw.ui.components.DeckPreviewHeader
-import com.azur.scnujw.ui.components.DeckPreviewRow
-import com.azur.scnujw.ui.components.DeckPreviewRows
 import com.azur.scnujw.ui.components.DeckStatus
-import com.azur.scnujw.ui.components.DeckTrailingText
 import com.azur.scnujw.ui.icons.Glyph
 import com.azur.scnujw.ui.icons.LinearGlyph
 import com.azur.scnujw.ui.theme.ColorTokens
@@ -60,40 +53,6 @@ internal fun evalStatusText(course: EvalCourse): String = course.statusText.ifBl
         "1" -> "已提交"
         "0" -> "已保存"
         else -> "未评"
-    }
-}
-
-/** 评教卡预览：未评门数 + 已提交说明 + 前 3 门（未提交在前）；版式同考试卡。 */
-@Composable
-fun EvaluationCardContent(state: EvaluationUiState) {
-    val preview = remember(state.courses) { state.courses.sortedBy { it.submitted } }
-    Column(modifier = Modifier.fillMaxSize()) {
-        DeckPreviewHeader(
-            label = "未评",
-            value = state.pending.toString(),
-            unit = "门",
-            meta = state.stats?.let { "已提交 ${it.submitted} 门" }
-        )
-        DeckPreviewDivider()
-
-        DeckBody(
-            isEmpty = preview.isEmpty(),
-            loading = if (state.loading) "正在加载评价" else null,
-            glyph = Glyph.EVALUATE,
-            emptyText = evalEmptyText(state.error)
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                preview.take(DeckPreviewRows).forEach { course ->
-                    DeckPreviewRow(
-                        title = DisplayTextFormatter.cleanCourseName(course.courseName),
-                        subtitle = course.teacher.ifBlank { null }
-                    ) {
-                        DeckTrailingText(text = evalStatusText(course), emphasized = !course.submitted)
-                    }
-                }
-                DeckMoreHint(total = preview.size, unit = "门")
-            }
-        }
     }
 }
 

@@ -302,14 +302,15 @@ private fun PreviewRow(
 /** 全屏页玻璃顶栏悬浮在列表之上时，列表顶部要让出的高度（状态栏 + 顶栏）。 */
 val LocalDetailTopInset = compositionLocalOf { 0.dp }
 
-/** 二级页列表统一内边距：左右 16dp，顶部让出玻璃顶栏，底部让出系统导航栏。 */
+/** 二级页列表统一内边距：左右 16dp，顶部让出玻璃顶栏并留出 16dp 呼吸间距，底部让出系统导航栏。 */
 @Composable
 internal fun detailListPadding(): PaddingValues {
     val nav = WindowInsets.navigationBars.asPaddingValues()
+    val topInset = LocalDetailTopInset.current
     return PaddingValues(
         start = 16.dp,
         end = 16.dp,
-        top = LocalDetailTopInset.current + 4.dp,
+        top = if (topInset > 0.dp) topInset + 16.dp else 4.dp,
         bottom = nav.calculateBottomPadding() + 32.dp
     )
 }

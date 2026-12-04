@@ -109,7 +109,8 @@ fun AssignmentsCardContent(assignments: List<Assignment>, loading: String? = nul
             label = "待提交",
             value = pending.size.toString(),
             unit = "项",
-            meta = if (urgentCount > 0) "$urgentCount 项 48 小时内截止" else "本学期"
+            meta = if (urgentCount > 0) "$urgentCount 项 48 小时内截止" else "本学期",
+            metaColor = if (urgentCount > 0) ColorTokens.UrgentAccent else ColorTokens.TextMeta
         )
         DeckPreviewDivider()
 
@@ -346,7 +347,7 @@ fun AssignmentsImmersiveList(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+                .padding(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(

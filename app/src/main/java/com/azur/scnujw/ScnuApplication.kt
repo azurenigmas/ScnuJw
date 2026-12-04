@@ -39,7 +39,10 @@ class ScnuApplication : Application() {
         super.onCreate()
         DebugDump.init(this)
         container = AppContainer(this)
-        if (BuildConfig.DEBUG) registerCertificateProbe()
+        if (BuildConfig.DEBUG) {
+            registerCertificateProbe()
+            registerTextbookProbe()
+        }
     }
 
     /**
@@ -83,8 +86,36 @@ class ScnuApplication : Application() {
         }
     }
 
+    /**
+     * 仅 debug 包：`adb shell am broadcast -a com.azur.scnujw.DEBUG_TEXTBOOK_PROBE` 在后台跑一遍教材只读查询，
+     * 供实机核对正方 N253545 页面脚本与 JSON 字段（结果落到 ScnuDump 快照）。
+     */
+    private fun registerTextbookProbe() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                scope.launch {
+                    val term = com.azur.scnujw.data.SemesterMath.currentTerm()
+                    val result = runCatching { container.extras.refreshTextbooks(term) }
+                    result.fold(
+                        onSuccess = { count -> Log.i(PROBE_TAG, "textbooks ${term.key}: count=$count") },
+                        onFailure = { err -> Log.w(PROBE_TAG, "textbooks ${term.key} failed: ${err.message}") }
+                    )
+                }
+            }
+        }
+        val filter = IntentFilter(TEXTBOOK_PROBE_ACTION)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(receiver, filter)
+        }
+    }
+
     private companion object {
         const val PROBE_ACTION = "com.azur.scnujw.DEBUG_CERT_PROBE"
+        const val TEXTBOOK_PROBE_ACTION = "com.azur.scnujw.DEBUG_TEXTBOOK_PROBE"
         const val PROBE_TAG = "ScnuProbe"
     }
 }

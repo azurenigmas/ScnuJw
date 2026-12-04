@@ -78,8 +78,4 @@ object SemesterMath {
     /** 距开学首周周一还有几天；已开学返回 0。 */
     fun daysUntilStart(startEpochDay: Long, today: LocalDate = LocalDate.now()): Long =
         (startEpochDay - today.toEpochDay()).coerceAtLeast(0L)
-
-    /** 反推：若「本周是第 [week] 周」，开学首周周一是哪天。 */
-    fun startForWeek(week: Int, today: LocalDate = LocalDate.now()): Long =
-        mondayOf(today).minusWeeks((week.coerceIn(1, MAX_WEEK) - 1).toLong()).toEpochDay()
 }

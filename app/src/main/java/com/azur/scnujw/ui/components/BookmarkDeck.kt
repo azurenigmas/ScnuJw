@@ -92,14 +92,30 @@ private val TabActiveHeight = 34.dp
 private val TabInactiveHeight = 29.dp
 private val TabRowHeight = TabActiveHeight + TabOverlap
 
-/** 区块标题：瑞士无衬线 20sp SemiBold，默认上 20dp / 下 12dp；后续区块传 top = 28dp 拉开间距。 */
+/** 区块标题：瑞士无衬线 20sp SemiBold，默认上 20dp / 下 12dp；右侧可选轻量状态说明或胶囊。 */
 @Composable
-fun DeckSectionTitle(text: String, modifier: Modifier = Modifier, top: Dp = 20.dp) {
-    Text(
-        text = text,
-        style = ScnuType.Title,
-        modifier = modifier.padding(start = 20.dp, end = 20.dp, top = top, bottom = 12.dp)
-    )
+fun DeckSectionTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+    top: Dp = 20.dp,
+    trailing: (@Composable () -> Unit)? = null
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 20.dp, top = top, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = text,
+            style = ScnuType.Title,
+            modifier = Modifier.weight(1f)
+        )
+        if (trailing != null) {
+            Spacer(Modifier.width(12.dp))
+            trailing()
+        }
+    }
 }
 
 private fun depthOf(index: Int, active: Int, count: Int): Int = (index - active + count) % count
@@ -122,6 +138,7 @@ fun BookmarkDeck(
     onExpandActive: (() -> Rect) -> Unit,
     modifier: Modifier = Modifier,
     hideActive: Boolean = false,
+    tabIndicators: List<Color?> = emptyList(),
     cardContent: @Composable (index: Int) -> Unit
 ) {
     val count = tabLabels.size
@@ -168,6 +185,7 @@ fun BookmarkDeck(
                 DeckTab(
                     label = label,
                     selected = index == activeIndex,
+                    indicator = tabIndicators.getOrNull(index),
                     onClick = { onSelectIndex(index) }
                 )
             }
@@ -253,16 +271,31 @@ fun BookmarkDeck(
     }
 }
 
-internal fun Modifier.deckCardStroke(): Modifier = drawWithContent {
+internal fun Modifier.deckCardStroke(corner: Dp = DeckCorner): Modifier = drawWithContent {
     drawContent()
     val stroke = 0.5.dp.toPx()
+    val radius = corner.toPx() - stroke / 2f
     drawRoundRect(
         color = ColorTokens.CardStroke,
         topLeft = Offset(stroke / 2f, stroke / 2f),
         size = Size(size.width - stroke, size.height - stroke),
-        cornerRadius = CornerRadius(DeckCorner.toPx() - stroke / 2f),
+        cornerRadius = CornerRadius(radius),
         style = Stroke(stroke)
     )
+    // 顶部微高光线：模拟毛玻璃上缘受光面，起止各留出圆角区，不干扰书签接缝与形变收口
+    val inset = (corner.toPx() * 0.9f).coerceAtMost(size.width * 0.25f)
+    if (size.width > inset * 2f) {
+        drawLine(
+            brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+                colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.62f), Color.Transparent),
+                startX = inset,
+                endX = size.width - inset
+            ),
+            start = Offset(inset, stroke),
+            end = Offset(size.width - inset, stroke),
+            strokeWidth = 0.8.dp.toPx()
+        )
+    }
 }
 
 /** 景深 → 露出厚度（dp）：0 / 12 / 22。 */
@@ -319,7 +352,7 @@ private data class TabShape(private val active: Float) : Shape {
  * 单个书签：高度、底色、文字色都由同一个弹簧值驱动，只在绘制阶段读取；无涟漪、无闪烁。
  */
 @Composable
-private fun DeckTab(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun DeckTab(label: String, selected: Boolean, indicator: Color? = null, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val active by animateFloatAsState(
@@ -375,18 +408,31 @@ private fun DeckTab(label: String, selected: Boolean, onClick: () -> Unit) {
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.BottomCenter
     ) {
-        Text(
-            text = label,
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = textColor,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.graphicsLayer {
                 // 文字始终居中于书签可见部分（主卡上沿之上），中心距底 = 延伸量 + 书签高 / 2
                 val tabH = TabInactiveHeight + (TabActiveHeight - TabInactiveHeight) * active
                 translationY = -(TabOverlap + tabH / 2f - 9.dp).toPx()
             }
-        )
+        ) {
+            Text(
+                text = label,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = textColor
+            )
+            if (indicator != null) {
+                Spacer(Modifier.width(5.dp))
+                Box(
+                    modifier = Modifier
+                        .size(5.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(indicator)
+                )
+            }
+        }
     }
 }
 
