@@ -84,10 +84,39 @@ class ExtrasRepository(
 
     fun observeTextbooks(): Flow<List<Textbook>> = db.textbookDao().observeAll()
 
-    /** 课程教材基础信息（只读，按学期落库）。 */
+    /** 课程教材基础信息（只读，按学期落库；接口未返回任课教师时尝试用同学期课表兜底）。 */
     suspend fun refreshTextbooks(term: Term): Int = withContext(Dispatchers.IO) {
-        val items = api.fetchTextbooks(term)
+        val raw = api.fetchTextbooks(term)
+        val items = if (raw.any { it.teacher.isBlank() }) {
+            val courses = db.courseDao().getTerm(term.xnm, term.xqm)
+            if (courses.isEmpty()) raw else raw.map { book ->
+                if (book.teacher.isNotBlank()) book
+                else book.copy(teacher = resolveTeacherFromTimetable(book, courses))
+            }
+        } else {
+            raw
+        }
         db.textbookDao().replaceForTerm(term.xnm, term.xqm, items)
         items.size
+    }
+
+    private fun resolveTeacherFromTimetable(book: Textbook, courses: List<com.azur.scnujw.data.local.Course>): String {
+        val byClass = if (book.className.isNotBlank()) {
+            courses.filter { it.className == book.className }
+        } else emptyList()
+        val byCode = if (byClass.isEmpty() && book.courseCode.isNotBlank()) {
+            courses.filter { it.code == book.courseCode }
+        } else emptyList()
+        val byName = if (byClass.isEmpty() && byCode.isEmpty() && book.courseName.isNotBlank()) {
+            val target = com.azur.scnujw.util.DisplayTextFormatter.cleanCourseName(book.courseName)
+            courses.filter {
+                com.azur.scnujw.util.DisplayTextFormatter.cleanCourseName(it.name)
+                    .equals(target, ignoreCase = true)
+            }
+        } else emptyList()
+        val matched = byClass.ifEmpty { byCode.ifEmpty { byName } }
+        return matched.mapNotNull { it.teacher.takeIf(String::isNotBlank) }
+            .distinct()
+            .joinToString("、")
     }
 }

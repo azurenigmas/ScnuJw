@@ -721,9 +721,14 @@ fun RootTermPickerOverlay(
                                 ),
                                 modifier = Modifier.weight(1f)
                             )
-                            if (term == thisTerm) {
+                            val badge = when (term) {
+                                thisTerm -> "本学期"
+                                SemesterMath.nextTerm(thisTerm) -> "下学期"
+                                else -> null
+                            }
+                            if (badge != null) {
                                 Text(
-                                    text = "本学期",
+                                    text = badge,
                                     fontSize = 11.sp,
                                     color = ColorTokens.TextTertiary
                                 )

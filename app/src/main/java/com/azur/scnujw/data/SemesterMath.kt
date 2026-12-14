@@ -39,14 +39,27 @@ object SemesterMath {
         }
     }
 
+    fun nextTerm(term: Term): Term {
+        val year = term.xnm.toIntOrNull() ?: return term
+        return if (term.xqm == "3") Term(year.toString(), "12")
+        else Term((year + 1).toString(), "3")
+    }
+
     fun previousTerm(term: Term): Term {
         val year = term.xnm.toIntOrNull() ?: return term
         return if (term.xqm == "3") Term((year - 1).toString(), "12")
         else Term(year.toString(), "3")
     }
 
-    fun recentTerms(count: Int = 8, today: LocalDate = LocalDate.now()): List<Term> {
-        val list = mutableListOf(currentTerm(today))
+    fun recentTerms(
+        count: Int = 8,
+        today: LocalDate = LocalDate.now(),
+        includeNext: Boolean = true
+    ): List<Term> {
+        val current = currentTerm(today)
+        val list = mutableListOf<Term>()
+        if (includeNext) list.add(nextTerm(current))
+        list.add(current)
         repeat((count - 1).coerceAtLeast(0)) { list.add(previousTerm(list.last())) }
         return list
     }

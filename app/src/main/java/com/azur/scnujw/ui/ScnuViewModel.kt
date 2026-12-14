@@ -213,7 +213,7 @@ class ScnuViewModel(private val app: ScnuApplication) : AndroidViewModel(app) {
     /** 已拉取过的教材学期：避免每次打开重复发请求，手动刷新传 force=true。 */
     private val loadedTextbookTerms = mutableSetOf<Term>()
 
-    /** 可选学期：当前学期起往前，截止到入学年份（学号前四位），最多 8 个。 */
+    /** 可选学期：下学期 + 当前学期起往前，截止到入学年份（学号前四位），历史与当前最多 8 个。 */
     val terms: StateFlow<List<Term>> = _session.map { state ->
         val id = (state as? SessionState.LoggedIn)?.studentId.orEmpty()
         val enrollYear = id.take(4).toIntOrNull()?.takeIf { it in 2000..2100 }

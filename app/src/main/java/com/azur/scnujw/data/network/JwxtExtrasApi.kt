@@ -546,7 +546,7 @@ class JwxtExtrasApi(
         val codeSemester = item.text("xqm", "XQM").takeIf { it == "3" || it == "12" || it == "16" } ?: fallbackTerm.xqm
         val courseCode = item.text("kch", "KCH", "kcdm", "KCDM", "kch_id")
         val className = jwxt.clean(item.text("jxbmc", "JXBMC", "jxb", "JXB"))
-        val teacher = jwxt.clean(item.text("jsxm", "JSXM", "jzgmc", "JZGMC", "rkjs", "RKJS", "xm", "XM"))
+        val teacher = jwxt.clean(item.text("jsxm", "JSXM", "jzgmc", "JZGMC", "rkjs", "RKJS"))
         val author = jwxt.clean(item.text("zz", "ZZ", "zb", "ZB", "jczz", "JCZZ", "bzz", "BZZ", "zbr", "ZBR", "dyzz", "DYZZ"))
         val publisher = jwxt.clean(item.text("cbs", "CBS", "cbsmc", "CBSMC", "jccbs", "JCCBS", "cbdw", "CBDW"))
         val edition = jwxt.clean(item.text("bb", "BB", "bc", "BC", "jcbb", "JCBB", "bcmc", "BCMC", "bbh", "BBH", "cbbbh", "CBBBH"))
