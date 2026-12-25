@@ -1,0 +1,1255 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScnuJw — Poster Edition 01</title>
+<style>
+  :root {
+    --paper: #F4F3EF;
+    --paper-mat: #EAE9E3;
+    --surface: #FFFFFF;
+    --surface-app: #F6F7FA;
+    --dark-canvas: #11141B;
+    --dark-card: #181D27;
+    --dark-row: #202634;
+    --ink: #111318;
+    --ink-2: #4B505C;
+    --ink-3: #7B818E;
+    --ink-4: #A0A5B1;
+    --rule: rgba(17, 19, 24, 0.12);
+    --rule-soft: rgba(17, 19, 24, 0.065);
+    --dark-rule: rgba(244, 246, 250, 0.09);
+
+    /* Real ScnuJw CoursePalette tones (from Theme.kt) */
+    --c-blue: #5B8DB8;
+    --c-sage: #5FA37A;
+    --c-terra: #D08A5B;
+    --c-lav: #8C7BC4;
+    --c-teal: #4FA6A6;
+    --c-rose: #C97A8C;
+    --c-urgent: #C2410C;
+    --c-iris: #6651EF;
+
+    --sans: "Noto Sans SC", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+    --mono: "Cascadia Mono", "Cascadia Code", "SF Mono", "Consolas", "Noto Sans SC", monospace;
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #E4E3DD;
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: geometricPrecision;
+  }
+
+  /* Center stage when opened in a browser; print/capture mode removes outer mat */
+  body {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 36px 24px;
+  }
+
+  body.export-mode {
+    background: var(--paper);
+    padding: 0;
+    min-height: 0;
+    display: block;
+  }
+
+  /* ===== POSTER SHEET: 1080 x 1512 (Exact 5:7 Swiss Editorial Ratio) ===== */
+  .poster {
+    position: relative;
+    width: 1080px;
+    height: 1512px;
+    background: var(--paper);
+    color: var(--ink);
+    display: grid;
+    grid-template-rows: 58px 250px 1fr 164px 66px;
+    padding: 0 56px;
+    overflow: hidden;
+    box-shadow: 0 32px 90px -28px rgba(17, 19, 24, 0.24), 0 0 0 1px rgba(17, 19, 24, 0.08);
+  }
+
+  body.export-mode .poster {
+    box-shadow: none;
+  }
+
+  /* Tactile paper micro-grain overlay */
+  .poster::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 20;
+    opacity: 0.032;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* Subtle top architectural registration ticks */
+  .reg-mark {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .reg-tl { top: 16px; left: 16px; border-top: 1px solid var(--rule); border-left: 1px solid var(--rule); }
+  .reg-tr { top: 16px; right: 16px; border-top: 1px solid var(--rule); border-right: 1px solid var(--rule); }
+  .reg-bl { bottom: 16px; left: 16px; border-bottom: 1px solid var(--rule); border-left: 1px solid var(--rule); }
+  .reg-br { bottom: 16px; right: 16px; border-bottom: 1px solid var(--rule); border-right: 1px solid var(--rule); }
+
+  /* ===== BAND 1: FOLIO HEADER ===== */
+  .folio-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--rule);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .folio-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .folio-left strong {
+    color: var(--ink);
+    font-weight: 700;
+    letter-spacing: 0.1em;
+  }
+
+  .folio-sep {
+    color: var(--ink-4);
+  }
+
+  .folio-right {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .folio-dot {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .folio-dot::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--c-iris);
+  }
+
+  /* ===== BAND 2: HERO TYPOGRAPHY ===== */
+  .hero {
+    display: grid;
+    grid-template-columns: 1fr 228px;
+    gap: 36px;
+    align-items: end;
+    padding: 34px 0 30px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    color: var(--ink-3);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .eyebrow span {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .hero h1 {
+    margin: 0;
+    font-size: 62px;
+    line-height: 1.14;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    font-feature-settings: "palt" 1;
+    color: var(--ink);
+  }
+
+  .hero h1 .line-2 {
+    display: block;
+    color: #5D6370;
+    font-weight: 500;
+  }
+
+  .hero-aside {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: space-between;
+    height: 100%;
+    padding-top: 4px;
+    text-align: right;
+  }
+
+  .mark-box {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .mark-icon {
+    width: 68px;
+    height: 68px;
+    border-radius: 16px;
+    box-shadow: 0 12px 28px -12px rgba(83, 67, 205, 0.34), 0 0 0 1px rgba(17, 19, 24, 0.07);
+    overflow: hidden;
+    flex: none;
+  }
+
+  .mark-icon svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .aside-meta {
+    margin-top: auto;
+    font-size: 13px;
+    line-height: 1.65;
+    color: var(--ink-2);
+  }
+
+  .aside-meta b {
+    display: block;
+    color: var(--ink);
+    font-weight: 600;
+    font-size: 13.5px;
+    margin-bottom: 2px;
+  }
+
+  /* ===== BAND 3: EXHIBITION PLATE ===== */
+  .plate {
+    display: grid;
+    grid-template-columns: 1.44fr 1fr;
+    border-bottom: 1px solid var(--rule);
+    min-height: 0;
+  }
+
+  /* Left: Timetable Architectural Specimen */
+  .plate-left {
+    padding: 26px 32px 26px 0;
+    border-right: 1px solid var(--rule);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .fig-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    color: var(--ink-3);
+    margin-bottom: 16px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .fig-bar strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .mat-frame {
+    flex: 1;
+    background: var(--paper-mat);
+    border: 1px solid var(--rule);
+    border-radius: 16px;
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  /* Authentic ScnuJw App Sheet inside the mounting mat */
+  .app-sheet {
+    flex: 1;
+    background: var(--surface-app);
+    border-radius: 22px;
+    border: 1px solid rgba(17, 19, 24, 0.09);
+    box-shadow: 0 24px 48px -24px rgba(17, 19, 24, 0.16), 0 2px 6px rgba(17, 19, 24, 0.04);
+    padding: 20px 20px 16px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .app-topbar {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 0 4px 14px;
+  }
+
+  .app-week {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .app-week strong {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+  }
+
+  .app-week span {
+    font-size: 12px;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .app-badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-2);
+    background: rgba(17, 19, 24, 0.055);
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+
+  .tt-days {
+    display: grid;
+    grid-template-columns: 28px repeat(5, 1fr);
+    gap: 6px;
+    margin-bottom: 8px;
+    align-items: center;
+  }
+
+  .tt-day {
+    text-align: center;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-3);
+    padding: 4px 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tt-day small {
+    display: block;
+    font-size: 9.5px;
+    font-weight: 500;
+    margin-top: 1px;
+    opacity: 0.72;
+  }
+
+  .tt-day.active {
+    background: var(--ink);
+    color: #FFFFFF;
+    border-radius: 10px;
+  }
+
+  .tt-day.active small {
+    opacity: 0.78;
+  }
+
+  .tt-grid-wrap {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 28px repeat(5, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    gap: 5px;
+    position: relative;
+    min-height: 0;
+  }
+
+  .tt-today-col {
+    grid-column: 4;
+    grid-row: 1 / -1;
+    background: rgba(91, 141, 184, 0.045);
+    border-radius: 12px;
+    pointer-events: none;
+  }
+
+  .tt-slot-num {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    color: var(--ink-4);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+  }
+
+  .course {
+    border-radius: 12px;
+    padding: 9px 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--tone) 17%, #FFFFFF);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  }
+
+  .course.now {
+    background: color-mix(in srgb, var(--tone) 24%, #FFFFFF);
+    box-shadow: inset 0 0 0 1.6px var(--tone), 0 8px 20px -10px color-mix(in srgb, var(--tone) 55%, transparent);
+  }
+
+  .course-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.28;
+    color: var(--tone-ink);
+    letter-spacing: -0.015em;
+  }
+
+  .course-meta {
+    margin-top: 3px;
+    font-size: 9.5px;
+    color: var(--tone-ink);
+    opacity: 0.62;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .course-room {
+    font-size: 9.8px;
+    font-weight: 600;
+    color: var(--tone-ink);
+    opacity: 0.82;
+    font-variant-numeric: tabular-nums;
+    margin-top: 4px;
+  }
+
+  .course-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    align-self: flex-start;
+    margin-top: 5px;
+    font-size: 8.8px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: var(--tone);
+    color: #FFFFFF;
+  }
+
+  /* Bottom Liquid-Glass Capsule Nav inside specimen */
+  .app-dock {
+    margin-top: 14px;
+    align-self: center;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.9);
+    border: 1px solid rgba(17, 19, 24, 0.08);
+    box-shadow: 0 8px 20px -10px rgba(17, 19, 24, 0.14);
+  }
+
+  .dock-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 14px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-3);
+  }
+
+  .dock-item.on {
+    background: var(--ink);
+    color: #FFFFFF;
+  }
+
+  .dock-item svg {
+    width: 13px;
+    height: 13px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .plate-caption {
+    margin-top: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+
+  .plate-caption code {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-2);
+  }
+
+  /* Right Column: 3 Precision Sub-Plates */
+  .plate-right {
+    display: grid;
+    grid-template-rows: 1.12fr 1.02fr 0.86fr;
+    min-height: 0;
+  }
+
+  .sub-plate {
+    padding: 22px 0 22px 30px;
+    border-bottom: 1px solid var(--rule);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .sub-plate:last-child {
+    border-bottom: 0;
+  }
+
+  /* Sub-Plate A: Deep-Dusk Dark Mode GPA Specimen */
+  .dark-specimen {
+    flex: 1;
+    background: var(--dark-canvas);
+    color: #F4F6FA;
+    border-radius: 16px;
+    padding: 20px 22px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 14px;
+    border: 1px solid rgba(17, 19, 24, 0.14);
+    box-shadow: 0 18px 36px -22px rgba(11, 13, 18, 0.55);
+  }
+
+  .ds-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+
+  .ds-label {
+    font-size: 11px;
+    color: #8690A4;
+    letter-spacing: 0.02em;
+  }
+
+  .ds-gpa {
+    font-family: var(--mono);
+    font-size: 46px;
+    line-height: 1;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    color: #F4F6FA;
+    margin-top: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ds-term {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: #AEB6C6;
+    background: var(--dark-row);
+    border: 1px solid var(--dark-rule);
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+
+  .ds-sub {
+    font-size: 11.5px;
+    color: #8690A4;
+    margin-top: 7px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ds-bars {
+    display: grid;
+    gap: 11px;
+    padding-top: 14px;
+    border-top: 1px solid var(--dark-rule);
+  }
+
+  .ds-row {
+    display: grid;
+    grid-template-columns: 62px 1fr 26px;
+    align-items: center;
+    gap: 10px;
+    font-size: 11.5px;
+  }
+
+  .ds-row span {
+    color: #D2D8E4;
+  }
+
+  .ds-track {
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+  }
+
+  .ds-track i {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+  }
+
+  .ds-row b {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #F4F6FA;
+    text-align: right;
+  }
+
+  /* Sub-Plate B: Desktop Widgets */
+  .widget-stack {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    justify-content: center;
+  }
+
+  .w-card {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 14px;
+    padding: 13px 15px;
+  }
+
+  .w-41 {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+  }
+
+  .w-date {
+    padding-right: 13px;
+    border-right: 1px solid var(--rule);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .w-date small {
+    display: block;
+    font-size: 10px;
+    color: var(--ink-3);
+  }
+
+  .w-date strong {
+    display: block;
+    font-family: var(--mono);
+    font-size: 20px;
+    line-height: 1.1;
+    color: var(--ink);
+  }
+
+  .w-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .w-info b {
+    display: block;
+    font-size: 13px;
+    color: var(--ink);
+  }
+
+  .w-info small {
+    display: block;
+    font-size: 11px;
+    color: var(--ink-3);
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .w-tag {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--ink);
+    color: #FFFFFF;
+    white-space: nowrap;
+  }
+
+  .w-agenda-row {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+  }
+
+  .w-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--c-urgent);
+    flex: none;
+  }
+
+  .w-tag.urgent {
+    background: rgba(194, 65, 12, 0.11);
+    color: var(--c-urgent);
+  }
+
+  .w-foot-note {
+    font-size: 11px;
+    color: var(--ink-3);
+    display: flex;
+    justify-content: space-between;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Sub-Plate C: Direct HTTPS Schematic */
+  .net-box {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 12px;
+  }
+
+  .net-list {
+    display: grid;
+    gap: 7px;
+  }
+
+  .net-row {
+    display: grid;
+    grid-template-columns: 16px 1fr auto;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    padding-bottom: 7px;
+    border-bottom: 1px dashed var(--rule);
+  }
+
+  .net-row:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .net-node {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--ink);
+    margin-left: 3px;
+  }
+
+  .net-host {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .net-role {
+    font-size: 11px;
+    color: var(--ink-3);
+  }
+
+  .net-flag {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--ink-2);
+    background: var(--paper-mat);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 7px 11px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* ===== BAND 4: PRINCIPLES LEDGER ===== */
+  .principles {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .p-col {
+    padding: 24px 22px 24px 0;
+    border-right: 1px solid var(--rule);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .p-col + .p-col {
+    padding-left: 22px;
+  }
+
+  .p-col:last-child {
+    border-right: 0;
+    padding-right: 0;
+  }
+
+  .p-idx {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-3);
+    letter-spacing: 0.06em;
+  }
+
+  .p-col h3 {
+    margin: 10px 0 6px;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+
+  .p-col p {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--ink-2);
+  }
+
+  /* ===== BAND 5: COLOPHON FOOTER ===== */
+  .colophon {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-3);
+    letter-spacing: 0.04em;
+  }
+
+  .colophon strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .colophon-cn {
+    font-family: var(--sans);
+    letter-spacing: 0;
+    color: var(--ink-3);
+  }
+
+  @media print {
+    body { padding: 0; background: var(--paper); }
+    .poster { box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+  <article class="poster" id="poster">
+    <span class="reg-mark reg-tl" aria-hidden="true"></span>
+    <span class="reg-mark reg-tr" aria-hidden="true"></span>
+    <span class="reg-mark reg-bl" aria-hidden="true"></span>
+    <span class="reg-mark reg-br" aria-hidden="true"></span>
+
+    <!-- BAND 1: FOLIO HEADER -->
+    <header class="folio-top">
+      <div class="folio-left">
+        <strong>SCNUJW</strong>
+        <span class="folio-sep">/</span>
+        <span>NATIVE ANDROID CLIENT</span>
+        <span class="folio-sep">/</span>
+        <span>SCNU</span>
+      </div>
+      <div class="folio-right">
+        <span>V1.0.0</span>
+        <span class="folio-sep">&middot;</span>
+        <span>2.97 MB</span>
+        <span class="folio-sep">&middot;</span>
+        <span class="folio-dot">LOCAL ONLY</span>
+      </div>
+    </header>
+
+    <!-- BAND 2: HERO TYPOGRAPHY -->
+    <section class="hero">
+      <div>
+        <div class="eyebrow"><span>01</span> 教务 · 成绩 · 砺儒云 · 校务行</div>
+        <h1>
+          课表、成绩、砺儒云
+          <span class="line-2">只留在你的手机里。</span>
+        </h1>
+      </div>
+
+      <aside class="hero-aside">
+        <div class="mark-box">
+          <div class="mark-icon" aria-label="ScnuJw App Mark">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+              <defs>
+                <clipPath id="k1-squircle"><rect x="0" y="0" width="1024" height="1024" rx="228"/></clipPath>
+                <linearGradient id="k1-glint" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".95"/><stop offset="0.45" stop-color="#ffffff" stop-opacity=".15"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+                <linearGradient id="k1-bg" x2="0" y2="1"><stop offset="0" stop-color="#fcfbff"/><stop offset="0.5" stop-color="#f0efff"/><stop offset="1" stop-color="#e1e1ff"/></linearGradient>
+                <radialGradient id="k1-bloom" cx=".32" cy=".24" r=".68"><stop offset="0" stop-color="#ffffff" stop-opacity=".8"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+                <linearGradient id="k1-rim" x2="0" y2="1"><stop offset="0" stop-color="#8b87fb"/><stop offset="1" stop-color="#635cd7"/></linearGradient>
+                <linearGradient id="k1-back" x2="0" y2="1"><stop offset="0" stop-color="#c0bffd"/><stop offset="0.5" stop-color="#9188fa"/><stop offset="1" stop-color="#7e77ee"/></linearGradient>
+                <linearGradient id="k1-ice" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".84"/><stop offset="0.17" stop-color="#eeeeff" stop-opacity=".38"/><stop offset="1" stop-color="#bdb8ff" stop-opacity=".1"/></linearGradient>
+                <linearGradient id="k1-pastel" x2="0" y2="1"><stop offset="0" stop-color="#d3d2ff"/><stop offset="1" stop-color="#aca6fb"/></linearGradient>
+                <linearGradient id="k1-mid" x2="0" y2="1"><stop offset="0" stop-color="#bdb6ff"/><stop offset="1" stop-color="#8980f6"/></linearGradient>
+                <linearGradient id="k1-now" x2="0" y2="1"><stop offset="0" stop-color="#a29aff"/><stop offset=".48" stop-color="#7665ff"/><stop offset="1" stop-color="#6651ef"/></linearGradient>
+                <linearGradient id="k1-nowRim" x2="0" y2="1"><stop offset="0" stop-color="#7b71ff"/><stop offset="1" stop-color="#5842dd"/></linearGradient>
+              </defs>
+              <g clip-path="url(#k1-squircle)">
+                <rect x="0" y="0" width="1024" height="1024" fill="url(#k1-bg)"/>
+                <rect x="0" y="0" width="1024" height="1024" fill="url(#k1-bloom)"/>
+                <rect x="214" y="243" width="596" height="540" rx="93" fill="url(#k1-rim)" stroke="url(#k1-rim)" stroke-width="38" stroke-linejoin="round"/>
+                <rect x="214" y="236" width="596" height="529" rx="93" fill="url(#k1-back)" stroke="url(#k1-rim)" stroke-width="38" stroke-linejoin="round"/>
+                <rect x="214" y="236" width="596" height="512" rx="93" fill="url(#k1-ice)"/>
+                <rect x="248" y="273" width="528" height="452" rx="64" fill="#ffffff"/>
+                <path d="M420 278V720 M604 278V720 M253 410H771 M253 589H771" fill="none" stroke="#e6e4ff" stroke-width="10" stroke-linecap="round"/>
+                <rect x="274" y="299" width="120" height="262" rx="32" fill="url(#k1-mid)"/>
+                <rect x="630" y="296" width="120" height="90" rx="30" fill="url(#k1-pastel)"/>
+                <rect x="630" y="438" width="120" height="261" rx="32" fill="url(#k1-mid)"/>
+                <rect x="444" y="442" width="136" height="120" rx="32" fill="url(#k1-nowRim)" stroke="url(#k1-nowRim)" stroke-width="17" stroke-linejoin="round"/>
+                <rect x="444" y="436" width="136" height="116" rx="32" fill="url(#k1-now)" stroke="url(#k1-nowRim)" stroke-width="17" stroke-linejoin="round"/>
+                <path d="M451 502V470Q451 443 478 443H546Q573 443 573 470V502" fill="none" stroke="url(#k1-glint)" stroke-width="12" stroke-linecap="round"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+        <div class="aside-meta">
+          <b>华南师范大学纯本地客户端</b>
+          直连校方服务 · 断网可读缓存<br>
+          Android 8.0+ · 开源可自行编译
+        </div>
+      </aside>
+    </section>
+
+    <!-- BAND 3: EXHIBITION PLATE -->
+    <section class="plate">
+      <!-- Left: Timetable Specimen -->
+      <div class="plate-left">
+        <div class="fig-bar">
+          <span><strong>FIG. 01</strong> &nbsp; TIMETABLE / LIGHT SURFACE</span>
+          <span>WEEK 12 · ROOM CACHE</span>
+        </div>
+
+        <div class="mat-frame">
+          <div class="app-sheet">
+            <div class="app-topbar">
+              <div class="app-week">
+                <strong>第 12 周</strong>
+                <span>2026 秋 · 11 月</span>
+              </div>
+              <span class="app-badge">OFFLINE READY</span>
+            </div>
+
+            <div class="tt-days">
+              <span></span>
+              <div class="tt-day">一<small>16</small></div>
+              <div class="tt-day">二<small>17</small></div>
+              <div class="tt-day active">三<small>18</small></div>
+              <div class="tt-day">四<small>19</small></div>
+              <div class="tt-day">五<small>20</small></div>
+            </div>
+
+            <div class="tt-grid-wrap">
+              <div class="tt-today-col" aria-hidden="true"></div>
+              <!-- Time rail numbers -->
+              <div class="tt-slot-num" style="grid-column:1;grid-row:1">1<span>08:30</span></div>
+              <div class="tt-slot-num" style="grid-column:1;grid-row:2">2<span>09:20</span></div>
+              <div class="tt-slot-num" style="grid-column:1;grid-row:3">3<span>10:20</span></div>
+              <div class="tt-slot-num" style="grid-column:1;grid-row:4">4<span>11:10</span></div>
+              <div class="tt-slot-num" style="grid-column:1;grid-row:5">5<span>14:30</span></div>
+              <div class="tt-slot-num" style="grid-column:1;grid-row:6">6<span>15:20</span></div>
+              <div class="tt-slot-num" style="grid-column:1;grid-row:7">7<span>16:20</span></div>
+              <div class="tt-slot-num" style="grid-column:1;grid-row:8">8<span>17:10</span></div>
+
+              <!-- Course blocks using exact CoursePalette colors -->
+              <div class="course" style="grid-column:2;grid-row:1/span 2;--tone:#5B8DB8;--tone-ink:#173149">
+                <div>
+                  <div class="course-title">高等数学</div>
+                  <div class="course-meta">1–2 节</div>
+                </div>
+                <div class="course-room">一教 204</div>
+              </div>
+
+              <div class="course" style="grid-column:2;grid-row:5/span 2;--tone:#8C7BC4;--tone-ink:#2A214B">
+                <div>
+                  <div class="course-title">大学英语</div>
+                  <div class="course-meta">5–6 节</div>
+                </div>
+                <div class="course-room">综合 308</div>
+              </div>
+
+              <div class="course" style="grid-column:3;grid-row:3/span 2;--tone:#5FA37A;--tone-ink:#173824">
+                <div>
+                  <div class="course-title">线性代数</div>
+                  <div class="course-meta">3–4 节</div>
+                </div>
+                <div class="course-room">二教 412</div>
+              </div>
+
+              <div class="course" style="grid-column:3;grid-row:7/span 2;--tone:#C9A54A;--tone-ink:#3F310B">
+                <div>
+                  <div class="course-title">数据结构</div>
+                  <div class="course-meta">7–8 节</div>
+                </div>
+                <div class="course-room">理综 205</div>
+              </div>
+
+              <div class="course now" style="grid-column:4;grid-row:3/span 2;--tone:#5B8DB8;--tone-ink:#173149">
+                <div>
+                  <div class="course-title">概率统计</div>
+                  <div class="course-pill">进行中</div>
+                </div>
+                <div class="course-room">一教 302</div>
+              </div>
+
+              <div class="course" style="grid-column:4;grid-row:5/span 2;--tone:#D08A5B;--tone-ink:#47270F">
+                <div>
+                  <div class="course-title">心理学导论</div>
+                  <div class="course-meta">5–6 节</div>
+                </div>
+                <div class="course-room">公教 201</div>
+              </div>
+
+              <div class="course" style="grid-column:5;grid-row:1/span 2;--tone:#4FA6A6;--tone-ink:#113636">
+                <div>
+                  <div class="course-title">大学物理</div>
+                  <div class="course-meta">1–2 节</div>
+                </div>
+                <div class="course-room">实验 403</div>
+              </div>
+
+              <div class="course" style="grid-column:5;grid-row:7/span 2;--tone:#7D8696;--tone-ink:#222731">
+                <div>
+                  <div class="course-title">形势与政策</div>
+                  <div class="course-meta">7–8 节</div>
+                </div>
+                <div class="course-room">文科楼 108</div>
+              </div>
+
+              <div class="course" style="grid-column:6;grid-row:3/span 2;--tone:#C97A8C;--tone-ink:#461B26">
+                <div>
+                  <div class="course-title">体育专项</div>
+                  <div class="course-meta">3–4 节</div>
+                </div>
+                <div class="course-room">田径场</div>
+              </div>
+            </div>
+
+            <nav class="app-dock" aria-label="底部导航示意">
+              <span class="dock-item on">
+                <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M9 4v16"/></svg>
+                课表
+              </span>
+              <span class="dock-item">
+                <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8"/><rect x="13" y="13" width="7" height="7" rx="1.8"/></svg>
+                功能
+              </span>
+              <span class="dock-item">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5.5 19.5a6.5 6.5 0 0 1 13 0"/></svg>
+                我的
+              </span>
+            </nav>
+          </div>
+        </div>
+
+        <div class="plate-caption">
+          <span>按周与节次浏览 · 原位展开详情 · 导出 .ics 日历与教务 PDF</span>
+          <code>Jetpack Compose</code>
+        </div>
+      </div>
+
+      <!-- Right: 3 Precision Sub-Plates -->
+      <div class="plate-right">
+        <!-- Sub-Plate A: Deep-Dusk GPA -->
+        <div class="sub-plate">
+          <div class="fig-bar">
+            <span><strong>FIG. 02</strong> &nbsp; GRADES / DEEP DUSK</span>
+            <span>DARK THEME</span>
+          </div>
+
+          <div class="dark-specimen">
+            <div class="ds-top">
+              <div>
+                <div class="ds-label">本学期加权绩点</div>
+                <div class="ds-gpa">3.86</div>
+                <div class="ds-sub">均分 89.8 &nbsp;·&nbsp; 24.0 学分</div>
+              </div>
+              <span class="ds-term">2026 秋</span>
+            </div>
+
+            <div class="ds-bars">
+              <div class="ds-row">
+                <span>高等数学</span>
+                <div class="ds-track"><i style="width:92%;background:#79AEDB"></i></div>
+                <b>92</b>
+              </div>
+              <div class="ds-row">
+                <span>大学英语</span>
+                <div class="ds-track"><i style="width:90%;background:#ABA0DC"></i></div>
+                <b>90</b>
+              </div>
+              <div class="ds-row">
+                <span>线性代数</span>
+                <div class="ds-track"><i style="width:89%;background:#7AC297"></i></div>
+                <b>89</b>
+              </div>
+              <div class="ds-row">
+                <span>大学物理</span>
+                <div class="ds-track"><i style="width:87%;background:#E2A276"></i></div>
+                <b>87</b>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-Plate B: Desktop Widgets -->
+        <div class="sub-plate">
+          <div class="fig-bar">
+            <span><strong>FIG. 03</strong> &nbsp; DESKTOP WIDGETS</span>
+            <span>4&times;1 / 2&times;2 / 4&times;2 / 4&times;4</span>
+          </div>
+
+          <div class="widget-stack">
+            <div class="w-card w-41">
+              <div class="w-date">
+                <small>周三</small>
+                <strong>18</strong>
+              </div>
+              <div class="w-info">
+                <b>概率统计</b>
+                <small>一教 302 · 10:20–12:00</small>
+              </div>
+              <span class="w-tag">进行中</span>
+            </div>
+
+            <div class="w-card w-agenda-row">
+              <span class="w-dot"></span>
+              <div class="w-info">
+                <b>第三章课后习题</b>
+                <small>砺儒云 · 19 小时后截止</small>
+              </div>
+              <span class="w-tag urgent">临期</span>
+            </div>
+
+            <div class="w-card w-agenda-row">
+              <span class="w-dot" style="background:#5B8DB8"></span>
+              <div class="w-info">
+                <b>明日首节 · 大学物理</b>
+                <small>周四 08:30 · 实验 403</small>
+              </div>
+              <span class="w-tag" style="background:rgba(17,19,24,0.07);color:#4B505C">预告</span>
+            </div>
+
+            <div class="w-foot-note">
+              <span>零点自动翻日 · 课后预告明日</span>
+              <span>WorkManager 30m</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-Plate C: Direct HTTPS Routing -->
+        <div class="sub-plate">
+          <div class="fig-bar">
+            <span><strong>FIG. 04</strong> &nbsp; DIRECT HTTPS</span>
+            <span>ZERO PROXY</span>
+          </div>
+
+          <div class="net-box">
+            <div class="net-list">
+              <div class="net-row">
+                <span class="net-node" style="background:#5B8DB8"></span>
+                <span class="net-host">jwxt.scnu.edu.cn</span>
+                <span class="net-role">正方教务</span>
+              </div>
+              <div class="net-row">
+                <span class="net-node" style="background:#8C7BC4"></span>
+                <span class="net-host">sso.scnu.edu.cn</span>
+                <span class="net-role">统一认证</span>
+              </div>
+              <div class="net-row">
+                <span class="net-node" style="background:#D08A5B"></span>
+                <span class="net-host">moodle.scnu.edu.cn</span>
+                <span class="net-role">砺儒云</span>
+              </div>
+              <div class="net-row">
+                <span class="net-node" style="background:#5FA37A"></span>
+                <span class="net-host">certificate.scnu.edu.cn</span>
+                <span class="net-role">校务行</span>
+              </div>
+            </div>
+            <div class="net-flag">
+              <span>usesCleartextTraffic = false</span>
+              <span>EncryptedPrefs</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BAND 4: PRINCIPLES LEDGER -->
+    <section class="principles">
+      <div class="p-col">
+        <span class="p-idx">01 / LOCAL</span>
+        <div>
+          <h3>纯本地</h3>
+          <p>手机直连校方服务，无第三方中转，也无停服期限。</p>
+        </div>
+      </div>
+      <div class="p-col">
+        <span class="p-idx">02 / DIRECT</span>
+        <div>
+          <h3>无门槛</h3>
+          <p>无设备白名单与人工审批，登录统一认证即用。</p>
+        </div>
+      </div>
+      <div class="p-col">
+        <span class="p-idx">03 / LEAN</span>
+        <div>
+          <h3>极精简</h3>
+          <p>只做教务与课程功能，正式安装包仅 2.97 MB。</p>
+        </div>
+      </div>
+      <div class="p-col">
+        <span class="p-idx">04 / OPEN</span>
+        <div>
+          <h3>全开源</h3>
+          <p>请求路径与凭据存储全透明，支持自行编译。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- BAND 5: COLOPHON FOOTER -->
+    <footer class="colophon">
+      <span><strong>GITHUB.COM/AZURENIGMAS/SCNUJW</strong> &nbsp;&middot;&nbsp; COM.AZUR.SCNUJW</span>
+      <span class="colophon-cn">个人开源项目 · 与华南师范大学官方无关</span>
+    </footer>
+  </article>
+<script>
+  if (location.search.indexOf('export') !== -1) {
+    document.body.classList.add('export-mode');
+  }
+</script>
+</body>
+</html>
