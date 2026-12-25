@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 免登 WebView 页入场：自下而上推入，只做位移（不淡入）。Activity 转场无法使用 Compose 弹簧，取减速曲线近似 spatialTransition。 -->
+<translate xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="360"
+    android:fromYDelta="100%p"
+    android:interpolator="@android:interpolator/decelerate_cubic"
+    android:toYDelta="0" />

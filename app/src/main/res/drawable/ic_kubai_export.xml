@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Official kubai087/kubai-icons: icons-line/export (w=2) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M13 10L13 6L9 2L6 2C5.47 2 4.961 2.211 4.586 2.586C4.211 2.961 4 3.47 4 4L4 20C4 20.53 4.211 21.039 4.586 21.414C4.961 21.789 5.47 22 6 22L11 22C11.53 22 12.039 21.789 12.414 21.414C12.789 21.039 13 20.53 13 20L13 18"
+        android:strokeWidth="1.9"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M8 14L22 14M17.5 9.5L22 14L17.5 18.5"
+        android:strokeWidth="1.9"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

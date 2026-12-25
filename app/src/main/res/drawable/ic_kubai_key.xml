@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Official kubai087/kubai-icons: icons-line/key-round (w=2) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M9.2 8.9A5.9 5.9 0 1 1 21 8.9A5.9 5.9 0 1 1 9.2 8.9Z"
+        android:strokeWidth="1.9"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M14.3 8.1A1.6 1.6 0 1 1 17.5 8.1A1.6 1.6 0 1 1 14.3 8.1Z" />
+    <path
+        android:pathData="M10.928 13.072L2.266 21.734M4.352 19.648L6.049 21.345M6.615 17.385L8.312 19.082"
+        android:strokeWidth="1.9"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

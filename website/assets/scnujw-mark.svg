@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<clipPath id="k1-squircle">
+  <rect x="0" y="0" width="1024" height="1024" rx="228"/>
+</clipPath>
+<linearGradient id="k1-glint" x2="0" y2="1">
+  <stop offset="0" stop-color="#ffffff" stop-opacity=".95"/>
+  <stop offset="0.45" stop-color="#ffffff" stop-opacity=".15"/>
+  <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+</linearGradient>
+<linearGradient id="k1-bg" x2="0" y2="1">
+  <stop offset="0" stop-color="#fcfbff"/>
+  <stop offset="0.5" stop-color="#f0efff"/>
+  <stop offset="1" stop-color="#e1e1ff"/>
+</linearGradient>
+<radialGradient id="k1-bloom" cx=".32" cy=".24" r=".68">
+  <stop offset="0" stop-color="#ffffff" stop-opacity=".8"/>
+  <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+</radialGradient>
+<linearGradient id="k1-rim" x2="0" y2="1">
+  <stop offset="0" stop-color="#8b87fb"/>
+  <stop offset="1" stop-color="#635cd7"/>
+</linearGradient>
+<linearGradient id="k1-back" x2="0" y2="1">
+  <stop offset="0" stop-color="#c0bffd"/>
+  <stop offset="0.5" stop-color="#9188fa"/>
+  <stop offset="1" stop-color="#7e77ee"/>
+</linearGradient>
+<linearGradient id="k1-ice" x2="0" y2="1">
+  <stop offset="0" stop-color="#ffffff" stop-opacity=".84"/>
+  <stop offset="0.17" stop-color="#eeeeff" stop-opacity=".38"/>
+  <stop offset="1" stop-color="#bdb8ff" stop-opacity=".1"/>
+</linearGradient>
+<filter id="k1-lift" x="-80%" y="-90%" width="260%" height="310%" color-interpolation-filters="sRGB">
+  <feDropShadow dx="0" dy="34" stdDeviation="36" flood-color="#5343cd" flood-opacity="0.21"/>
+</filter>
+<filter id="k1-paper" x="-80%" y="-90%" width="260%" height="310%" color-interpolation-filters="sRGB">
+  <feDropShadow dx="0" dy="11" stdDeviation="10" flood-color="#4830bb" flood-opacity="0.26"/>
+</filter>
+<filter id="k1-key" x="-80%" y="-90%" width="260%" height="310%" color-interpolation-filters="sRGB">
+  <feDropShadow dx="0" dy="11" stdDeviation="11" flood-color="#5540d7" flood-opacity="0.32"/>
+</filter>
+<linearGradient id="k1-pastel" x2="0" y2="1">
+  <stop offset="0" stop-color="#d3d2ff"/>
+  <stop offset="1" stop-color="#aca6fb"/>
+</linearGradient>
+<linearGradient id="k1-mid" x2="0" y2="1">
+  <stop offset="0" stop-color="#bdb6ff"/>
+  <stop offset="1" stop-color="#8980f6"/>
+</linearGradient>
+<linearGradient id="k1-now" x2="0" y2="1">
+  <stop offset="0" stop-color="#a29aff"/>
+  <stop offset=".48" stop-color="#7665ff"/>
+  <stop offset="1" stop-color="#6651ef"/>
+</linearGradient>
+<linearGradient id="k1-nowRim" x2="0" y2="1">
+  <stop offset="0" stop-color="#7b71ff"/>
+  <stop offset="1" stop-color="#5842dd"/>
+</linearGradient>
+</defs>
+<g clip-path="url(#k1-squircle)">
+  <rect x="0" y="0" width="1024" height="1024" fill="url(#k1-bg)"/>
+  <rect x="0" y="0" width="1024" height="1024" fill="url(#k1-bloom)"/>
+  <g filter="url(#k1-lift)">
+    <rect x="214" y="243" width="596" height="540" rx="93" fill="url(#k1-rim)" stroke="url(#k1-rim)" stroke-width="38" stroke-linejoin="round" stroke-linecap="round" paint-order="stroke fill"/>
+    <rect x="214" y="236" width="596" height="529" rx="93" fill="url(#k1-back)" stroke="url(#k1-rim)" stroke-width="38" stroke-linejoin="round" stroke-linecap="round" paint-order="stroke fill"/>
+    <rect x="214" y="236" width="596" height="512" rx="93" fill="url(#k1-ice)"/>
+  </g>
+  <rect x="248" y="273" width="528" height="452" rx="64" fill="#ffffff" filter="url(#k1-paper)"/>
+  <path d="M420 278V720 M604 278V720 M253 410H771 M253 589H771" fill="none" stroke="#e6e4ff" stroke-width="10" stroke-linejoin="round" stroke-linecap="round" paint-order="stroke fill"/>
+  <rect x="274" y="299" width="120" height="262" rx="32" fill="url(#k1-mid)"/>
+  <rect x="630" y="296" width="120" height="90" rx="30" fill="url(#k1-pastel)"/>
+  <rect x="630" y="438" width="120" height="261" rx="32" fill="url(#k1-mid)"/>
+  <g filter="url(#k1-key)">
+    <rect x="444" y="442" width="136" height="120" rx="32" fill="url(#k1-nowRim)" stroke="url(#k1-nowRim)" stroke-width="17" stroke-linejoin="round" stroke-linecap="round" paint-order="stroke fill"/>
+    <rect x="444" y="436" width="136" height="116" rx="32" fill="url(#k1-now)" stroke="url(#k1-nowRim)" stroke-width="17" stroke-linejoin="round" stroke-linecap="round" paint-order="stroke fill"/>
+    <path d="M451 502V470Q451 443 478 443H546Q573 443 573 470V502" fill="none" stroke="url(#k1-glint)" stroke-width="12" stroke-linejoin="round" stroke-linecap="round" paint-order="stroke fill"/>
+  </g>
+</g>
+</svg>

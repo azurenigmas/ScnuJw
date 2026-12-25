@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 13+ 主题单色图标：01 课格剪影（外框 + 错落课格 + 居中高亮课块） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 外圆角课表框 -->
+    <path
+        android:pathData="M34.5,33.5h39c4.4,0 8,3.6 8,8v25c0,4.4 -3.6,8 -8,8h-39c-4.4,0 -8,-3.6 -8,-8v-25c0,-4.4 3.6,-8 8,-8z"
+        android:strokeWidth="4.2"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineJoin="round" />
+    <!-- 左侧两节连堂课块 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillAlpha="0.65"
+        android:pathData="M35.5,39.5h6.5c1.7,0 3,1.3 3,3v14c0,1.7 -1.3,3 -3,3h-6.5c-1.7,0 -3,-1.3 -3,-3v-14c0,-1.7 1.3,-3 3,-3z" />
+    <!-- 右上单节课块 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillAlpha="0.45"
+        android:pathData="M66,39.5h6.5c1.7,0 3,1.3 3,3v2.5c0,1.7 -1.3,3 -3,3H66c-1.7,0 -3,-1.3 -3,-3v-2.5c0,-1.7 1.3,-3 3,-3z" />
+    <!-- 右下两节课块 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillAlpha="0.65"
+        android:pathData="M66,51.5h6.5c1.7,0 3,1.3 3,3v11c0,1.7 -1.3,3 -3,3H66c-1.7,0 -3,-1.3 -3,-3v-11c0,-1.7 1.3,-3 3,-3z" />
+    <!-- 正中当前进行中课块（全实心高亮） -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M50.2,49.5h7.6c1.9,0 3.4,1.5 3.4,3.4v4.2c0,1.9 -1.5,3.4 -3.4,3.4h-7.6c-1.9,0 -3.4,-1.5 -3.4,-3.4v-4.2c0,-1.9 1.5,-3.4 3.4,-3.4z" />
+</vector>

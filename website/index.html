@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ScnuJw — 华南师范大学教务与砺儒云 Android 客户端</title>
+<meta name="description" content="华南师范大学纯本地原生 Android 客户端，直连教务与砺儒云，无自建后端，离线即看。">
+<meta name="theme-color" content="#F5F6FA" id="meta-theme">
+<link rel="icon" href="assets/scnujw-mark.svg" type="image/svg+xml">
+<meta name="scnujw-repo" content="https://github.com/azurenigmas/ScnuJw">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/sections.css">
+</head>
+<body>
+<svg class="svg-defs" aria-hidden="true" width="0" height="0">
+  <defs>
+    <symbol id="ic-gh" viewBox="0 0 16 16">
+      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+    </symbol>
+    <symbol id="ic-arrow" viewBox="0 0 24 24">
+      <path d="M5 12h14M13 6l6 6-6 6"/>
+    </symbol>
+    <symbol id="ic-sun" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="4"/>
+      <path d="M12 3v2M12 19v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3 12h2M19 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+    </symbol>
+    <symbol id="ic-moon" viewBox="0 0 24 24">
+      <path d="M20.2 14.8A8.5 8.5 0 0 1 9.2 3.8a8.5 8.5 0 1 0 11 11z"/>
+    </symbol>
+    <symbol id="ic-refresh" viewBox="0 0 24 24">
+      <path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- Pure GPU-composited ambient backdrop (0ms JS cost) -->
+<div class="ambient-mesh" aria-hidden="true">
+  <span class="orb orb-a"></span>
+  <span class="orb orb-b"></span>
+  <span class="orb orb-c"></span>
+</div>
+
+<!-- Floating Capsule Header -->
+<header class="dock-nav" id="dock-nav">
+  <a class="dn-brand" href="#top" aria-label="ScnuJw 首页">
+    <img src="assets/scnujw-mark.svg" alt="" width="26" height="26" decoding="async">
+    <span>ScnuJw</span>
+    <em class="dn-ver">Android</em>
+  </a>
+  <nav class="dn-links" aria-label="主导航">
+    <a href="#orbit">场景</a>
+    <a href="#widgets">小组件</a>
+    <a href="#network">直连</a>
+    <a href="#spec">原则</a>
+  </nav>
+  <div class="dn-right">
+    <button class="dn-icon" id="theme-toggle" type="button" aria-label="切换浅色或深色模式">
+      <svg class="ic-sun" aria-hidden="true"><use href="#ic-sun"/></svg>
+      <svg class="ic-moon" aria-hidden="true"><use href="#ic-moon"/></svg>
+    </button>
+    <a class="dn-cta" href="#release">下载</a>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- ============ ACT 1: HERO & 3D CARD DECK ============ -->
+<section class="hero-space">
+  <div class="hero-header">
+    <h1 class="hero-headline">
+      <span class="hl-row"><span>课表、成绩、砺儒云，</span></span>
+      <span class="hl-row"><span>直接留在手机里。</span></span>
+    </h1>
+    <p class="hero-sub">直连学校服务，无自建后端，离线即开即看。</p>
+    <div class="hero-actions">
+      <a class="btn-solid" href="#release">
+        <span>下载 Android 安装包</span>
+        <svg aria-hidden="true"><use href="#ic-arrow"/></svg>
+      </a>
+      <a class="btn-glass" data-gh="" href="https://github.com/azurenigmas/ScnuJw" target="_blank" rel="noopener">
+        <svg class="gh" aria-hidden="true"><use href="#ic-gh"/></svg>
+        <span>源码</span>
+      </a>
+    </div>
+  </div>
+
+  <div class="deck-arena" id="deck-arena">
+    <div class="deck-stage" id="deck-stage" role="region" aria-label="核心模块预览">
+      <!-- Card 0: Timetable -->
+      <article class="dcard" data-idx="0">
+        <header class="dc-head">
+          <span class="dc-tag" style="--c:#5B8DB8">课表</span>
+          <span class="dc-meta">第 12 周 · 离线缓存</span>
+        </header>
+        <div class="dc-body dc-timetable">
+          <div class="tt-days"><span>一</span><span>二</span><span class="on">三</span><span>四</span><span>五</span></div>
+          <div class="tt-matrix" id="hero-tt">
+            <button type="button" class="tt-blk" style="grid-column:1;grid-row:1/span 2;--c:#5B8DB8" data-info="高等数学 · 一教 204 · 08:30–10:05"><b>高等数学</b><small>一教 204</small></button>
+            <button type="button" class="tt-blk" style="grid-column:1;grid-row:3/span 2;--c:#8C7BC4" data-info="大学英语 · 综合 308 · 14:30–16:05"><b>大学英语</b><small>综合 308</small></button>
+            <button type="button" class="tt-blk" style="grid-column:2;grid-row:2/span 2;--c:#5FA37A" data-info="线性代数 · 二教 412 · 10:20–12:00"><b>线性代数</b><small>二教 412</small></button>
+            <button type="button" class="tt-blk active" style="grid-column:3;grid-row:1/span 2;--c:#5B8DB8" data-info="概率论 · 一教 302 · 10:20–12:00 · 进行中"><b>概率论</b><small>一教 302</small></button>
+            <button type="button" class="tt-blk" style="grid-column:3;grid-row:4/span 2;--c:#D08A5B" data-info="心理学导论 · 公教 201 · 16:20–17:55"><b>心理学</b><small>公教 201</small></button>
+            <button type="button" class="tt-blk" style="grid-column:4;grid-row:1/span 2;--c:#4FA6A6" data-info="大学物理 · 实验 403 · 08:30–10:05"><b>大学物理</b><small>实验 403</small></button>
+            <button type="button" class="tt-blk" style="grid-column:5;grid-row:2/span 2;--c:#C97A8C" data-info="体育 · 田径场 · 10:20–12:00"><b>体育</b><small>田径场</small></button>
+          </div>
+          <div class="tt-inspector" id="hero-tt-info">概率论 · 一教 302 · 10:20–12:00 · 进行中</div>
+        </div>
+      </article>
+
+      <!-- Card 1: Grades -->
+      <article class="dcard" data-idx="1">
+        <header class="dc-head">
+          <span class="dc-tag" style="--c:#8C7BC4">成绩</span>
+          <span class="dc-meta">按学期查询</span>
+        </header>
+        <div class="dc-body dc-grades">
+          <div class="gr-top">
+            <div>
+              <small>加权绩点</small>
+              <strong class="gr-num" id="hero-gpa">3.86</strong>
+            </div>
+            <div class="gr-pills" id="hero-term-pills">
+              <button type="button" data-g="3.72" data-a="87.4" data-c="22.0">25 秋</button>
+              <button type="button" data-g="3.80" data-a="88.9" data-c="23.5">26 春</button>
+              <button type="button" class="on" data-g="3.86" data-a="89.8" data-c="24.0">26 秋</button>
+            </div>
+          </div>
+          <div class="gr-sub" id="hero-gpa-sub">均分 89.8 · 24.0 学分</div>
+          <div class="gr-list">
+            <div class="gr-item"><span>高等数学</span><div><i style="--w:92%;--c:#5B8DB8"></i></div><b>92</b></div>
+            <div class="gr-item"><span>大学英语</span><div><i style="--w:90%;--c:#8C7BC4"></i></div><b>90</b></div>
+            <div class="gr-item"><span>线性代数</span><div><i style="--w:89%;--c:#5FA37A"></i></div><b>89</b></div>
+            <div class="gr-item"><span>大学物理</span><div><i style="--w:87%;--c:#D08A5B"></i></div><b>87</b></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Card 2: Moodle -->
+      <article class="dcard" data-idx="2">
+        <header class="dc-head">
+          <span class="dc-tag" style="--c:#D08A5B">砺儒云</span>
+          <span class="dc-meta">作业与课件</span>
+        </header>
+        <div class="dc-body dc-moodle">
+          <div class="md-item urgent">
+            <span class="md-dot"></span>
+            <div>
+              <b>第三章课后习题</b>
+              <small>概率论 · 19 小时后截止</small>
+            </div>
+            <em>临期</em>
+          </div>
+          <div class="md-item">
+            <span class="md-dot sage"></span>
+            <div>
+              <b>读书报告初稿</b>
+              <small>心理学导论 · 3 天后截止</small>
+            </div>
+            <em>待交</em>
+          </div>
+          <div class="md-item">
+            <span class="md-dot blue"></span>
+            <div>
+              <b>第 6 讲讲义.pdf</b>
+              <small>线性代数 · 2.4 MB</small>
+            </div>
+            <em>课件</em>
+          </div>
+        </div>
+      </article>
+
+      <!-- Card 3: Services -->
+      <article class="dcard" data-idx="3">
+        <header class="dc-head">
+          <span class="dc-tag" style="--c:#5FA37A">教务服务</span>
+          <span class="dc-meta">原生集成</span>
+        </header>
+        <div class="dc-body dc-services">
+          <div class="sv-tile"><span>电子证明</span><b>成绩单与在读证明</b><small>直连校务行预览下载</small></div>
+          <div class="sv-tile"><span>教学评价</span><b>原生表单评教</b><small>草稿保存与退出保护</small></div>
+          <div class="sv-tile"><span>教材信息</span><b>课程指定教材</b><small>按学期查看书目与 ISBN</small></div>
+          <div class="sv-tile"><span>课表导出</span><b>ICS 与 PDF</b><small>导入系统日历或原版导出</small></div>
+        </div>
+      </article>
+
+      <!-- Card 4: Push -->
+      <article class="dcard" data-idx="4">
+        <header class="dc-head">
+          <span class="dc-tag" style="--c:#4FA6A6">后台提醒</span>
+          <span class="dc-meta">分通道推送</span>
+        </header>
+        <div class="dc-body dc-push">
+          <div class="ps-card">
+            <i class="ps-bar" style="background:#5B8DB8"></i>
+            <div><b>高等数学成绩已出：92</b><small>绩点 4.20 · 点击直达</small></div>
+            <span>刚刚</span>
+          </div>
+          <div class="ps-card">
+            <i class="ps-bar" style="background:#C2410C"></i>
+            <div><b>线性代数教室变更</b><small>第 13 周周二 -> 二教 206</small></div>
+            <span>4 分钟前</span>
+          </div>
+          <div class="ps-card">
+            <i class="ps-bar" style="background:#5FA37A"></i>
+            <div><b>单元写作临近截止</b><small>大学英语 · 剩余 2 小时</small></div>
+            <span>本地提醒</span>
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <div class="deck-controls" role="tablist" aria-label="切换模块卡片">
+      <button type="button" role="tab" data-idx="0" aria-selected="true"><span>01</span>课表</button>
+      <button type="button" role="tab" data-idx="1" aria-selected="false"><span>02</span>成绩</button>
+      <button type="button" role="tab" data-idx="2" aria-selected="false"><span>03</span>砺儒云</button>
+      <button type="button" role="tab" data-idx="3" aria-selected="false"><span>04</span>服务</button>
+      <button type="button" role="tab" data-idx="4" aria-selected="false"><span>05</span>通知</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ACT 2: DAILY TIMELINE ============ -->
+<section class="orbit-section" id="orbit" data-reveal>
+  <div class="sec-head">
+    <span class="sec-index">01 · 日常场景</span>
+    <h2>打开即看，用完即走。</h2>
+  </div>
+
+  <div class="orbit-rail-wrap">
+    <div class="orbit-tabs" id="orbit-tabs" role="tablist" aria-label="使用时刻">
+      <button type="button" role="tab" data-stop="0" aria-selected="true"><b>07:45</b><span>早课前</span></button>
+      <button type="button" role="tab" data-stop="1" aria-selected="false"><b>10:20</b><span>上课时</span></button>
+      <button type="button" role="tab" data-stop="2" aria-selected="false"><b>14:30</b><span>后台刷新</span></button>
+      <button type="button" role="tab" data-stop="3" aria-selected="false"><b>19:00</b><span>出分提醒</span></button>
+      <button type="button" role="tab" data-stop="4" aria-selected="false"><b>22:30</b><span>看明天</span></button>
+      <i class="orbit-beam" id="orbit-beam" aria-hidden="true"></i>
+    </div>
+
+    <div class="orbit-viewport">
+      <div class="orbit-track" id="orbit-track">
+        <article class="orbit-slide">
+          <div class="os-copy">
+            <span class="os-time">07:45 · 早课前</span>
+            <h3>零点自动翻日，桌面直看教室</h3>
+            <p>不点开应用，桌面上直接看到首节时间、教室与倒计时。</p>
+          </div>
+          <div class="os-visual">
+            <div class="ov-pill"><span>距离上课</span><strong>45 分钟</strong></div>
+            <div class="ov-strip">
+              <i style="background:#5B8DB8"></i>
+              <div><b>高等数学 · 一教 204</b><small>08:30 – 10:05 · 1–2 节</small></div>
+              <em>下一节</em>
+            </div>
+          </div>
+        </article>
+
+        <article class="orbit-slide">
+          <div class="os-copy">
+            <span class="os-time">10:20 · 上课时</span>
+            <h3>断网直读本机 Room 缓存</h3>
+            <p>首帧直读本地库，加密仓后台异步预热，冷启动无等待。</p>
+          </div>
+          <div class="os-visual">
+            <div class="ov-metrics">
+              <div><b>离线可读</b><span>课表 / 成绩 / 考试</span></div>
+              <div><b>零阻塞</b><span>加密仓后台预热</span></div>
+              <div><b>跟手返回</b><span>预测性返回适配</span></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="orbit-slide">
+          <div class="os-copy">
+            <span class="os-time">14:30 · 后台刷新</span>
+            <h3>五模块并发同步，会话自动续期</h3>
+            <p>定时巡检 + 回到前台 15 分钟自动静默刷新，告别手动点刷新。</p>
+          </div>
+          <div class="os-visual">
+            <div class="ov-bars">
+              <div><span>课表</span><i style="--w:80%;--c:#5B8DB8"></i><b>已更新</b></div>
+              <div><span>成绩</span><i style="--w:72%;--c:#8C7BC4"></i><b>已更新</b></div>
+              <div><span>考试</span><i style="--w:64%;--c:#5FA37A"></i><b>已更新</b></div>
+              <div><span>砺儒云</span><i style="--w:90%;--c:#D08A5B"></i><b>已更新</b></div>
+              <div><span>消息</span><i style="--w:58%;--c:#4FA6A6"></i><b>已更新</b></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="orbit-slide">
+          <div class="os-copy">
+            <span class="os-time">19:00 · 出分提醒</span>
+            <h3>分通道精准推送，点按直达</h3>
+            <p>过滤未出分占位与首登旧数据，重要变动才弹系统通知。</p>
+          </div>
+          <div class="os-visual">
+            <div class="ov-notif">
+              <span class="ovn-ch">成绩与调停课</span>
+              <b>高等数学成绩已出：92（4.20）</b>
+              <small>点击直达本学期成绩详情</small>
+            </div>
+          </div>
+        </article>
+
+        <article class="orbit-slide">
+          <div class="os-copy">
+            <span class="os-time">22:30 · 看明天</span>
+            <h3>深色自适应，课后自动切明日</h3>
+            <p>最后两节结束无缝预告明天首节，周日晚切至下一教学周。</p>
+          </div>
+          <div class="os-visual">
+            <div class="ov-night">
+              <span>明日预告 · 周四</span>
+              <b>大学物理 · 08:30</b>
+              <small>实验 403 · 明天共 2 节</small>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ACT 3: 3-WIDGET ADAPTIVE MATRIX ============ -->
+<section class="widget-lab" id="widgets" data-reveal>
+  <div class="sec-head">
+    <span class="sec-index">02 · 桌面小组件</span>
+    <h2>三款入口，随时间自动切换。</h2>
+  </div>
+
+  <div class="time-scrubber">
+    <div class="ts-presets" id="ts-presets">
+      <button type="button" data-phase="0">08:15 早课前</button>
+      <button type="button" class="on" data-phase="1">10:45 上课中</button>
+      <button type="button" data-phase="2">21:30 已上完</button>
+      <button type="button" data-phase="3">周日 20:00</button>
+    </div>
+    <div class="ts-readout" id="ts-readout">周三 10:45 · 概率论进行中</div>
+  </div>
+
+  <div class="widget-mosaic" id="widget-mosaic">
+    <div class="wm-slot slot-4x1">
+      <span class="wm-label">今日课表 · 4×1</span>
+      <div class="w-live w41" id="w-4x1"></div>
+    </div>
+    <div class="wm-slot slot-2x2">
+      <span class="wm-label">今日课表 · 2×2</span>
+      <div class="w-live w22" id="w-2x2"></div>
+    </div>
+    <div class="wm-slot slot-agenda">
+      <span class="wm-label">考程与作业 · 4×2</span>
+      <div class="w-live w-ag" id="w-agenda"></div>
+    </div>
+    <div class="wm-slot slot-4x2">
+      <span class="wm-label">今日课表 · 4×2</span>
+      <div class="w-live w42" id="w-4x2"></div>
+    </div>
+    <div class="wm-slot slot-4x4">
+      <span class="wm-label">整周课表 · 4×4</span>
+      <div class="w-live w44" id="w-4x4"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ACT 4: DIRECT NETWORK & LOCAL PRIVACY ============ -->
+<section class="labs-section" id="network" data-reveal>
+  <div class="labs-grid">
+    <article class="lab-card">
+      <div class="lc-head">
+        <div>
+          <span class="sec-index">03 · 请求路径</span>
+          <h3>四路 HTTPS 直连校方</h3>
+        </div>
+        <button class="btn-chip" id="fire-sync" type="button">
+          <svg aria-hidden="true"><use href="#ic-refresh"/></svg>
+          <span>演示同步</span>
+        </button>
+      </div>
+      <p class="lc-desc">无第三方中转，清单禁用明文 HTTP。</p>
+      <div class="radar-stage">
+        <canvas id="radar-canvas"></canvas>
+      </div>
+      <div class="radar-log" id="radar-log">状态：空闲 · usesCleartextTraffic = false</div>
+    </article>
+
+    <article class="lab-card">
+      <div class="lc-head">
+        <div>
+          <span class="sec-index">04 · 本地存储</span>
+          <h3>凭据与缓存全留本机</h3>
+        </div>
+        <div class="seg-mini" id="priv-seg" role="tablist" aria-label="数据分类">
+          <button type="button" role="tab" data-p="local" aria-selected="true">本机</button>
+          <button type="button" role="tab" data-p="network" aria-selected="false">联网</button>
+        </div>
+      </div>
+      <p class="lc-desc">退出登录一键清空数据库、通知与凭据。</p>
+      <div class="priv-panel" id="priv-panel"></div>
+    </article>
+  </div>
+</section>
+
+<!-- ============ ACT 5: DESIGN PRINCIPLES ============ -->
+<section class="spec-section" id="spec" data-reveal>
+  <div class="sec-head">
+    <span class="sec-index">05 · 原则</span>
+    <h2>克制、直接、够用就好。</h2>
+  </div>
+  <div class="spec-matrix">
+    <div class="sm-item">
+      <span class="sm-num">01</span>
+      <h3>纯本地</h3>
+      <p>直连学校服务，无自建后端与停服风险。</p>
+    </div>
+    <div class="sm-item">
+      <span class="sm-num">02</span>
+      <h3>无门槛</h3>
+      <p>无设备白名单，登录统一认证即用。</p>
+    </div>
+    <div class="sm-item">
+      <span class="sm-num">03</span>
+      <h3>极精简</h3>
+      <p>只做学业功能，正式安装包不足 3 MB。</p>
+    </div>
+    <div class="sm-item">
+      <span class="sm-num">04</span>
+      <h3>全开源</h3>
+      <p>请求与存储代码透明，支持自行编译。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ACT 6: RELEASE & BUILD ============ -->
+<section class="release-section" id="release" data-reveal>
+  <div class="release-monolith">
+    <div class="rm-left">
+      <div class="rm-icon-wrap">
+        <img src="assets/scnujw-mark.svg" alt="ScnuJw 图标" width="68" height="68" loading="lazy" decoding="async">
+      </div>
+      <span class="sec-index" id="rel-meta">Android 8.0+ · com.azur.scnujw</span>
+      <h2>下载或自行编译</h2>
+      <p>点击下载自动选择较快线路，应用内更新强制校验 SHA-256。</p>
+      <div class="rm-actions">
+        <a class="btn-solid" id="btn-download" href="https://github.com/azurenigmas/ScnuJw/releases/latest" rel="noopener">
+          <span id="btn-download-label">下载安装包</span>
+          <svg aria-hidden="true"><use href="#ic-arrow"/></svg>
+        </a>
+        <a class="btn-glass" id="btn-gh-download" data-gh="/releases/latest" href="https://github.com/azurenigmas/ScnuJw/releases/latest" target="_blank" rel="noopener">
+          <svg class="gh" aria-hidden="true"><use href="#ic-gh"/></svg>
+          <span>GitHub Releases</span>
+        </a>
+      </div>
+    </div>
+
+    <div class="rm-right">
+      <div class="rm-terminal">
+        <div class="rmt-bar">
+          <span>JDK 17 · Android SDK 37.2</span>
+          <button type="button" id="copy-cmd">复制</button>
+        </div>
+        <pre><code><span class="tp">$</span> <span class="tc">git</span> clone https://github.com/azurenigmas/ScnuJw.git
+<span class="tp">$</span> <span class="tc">cd</span> ScnuJw
+<span class="tp">$</span> <span class="tc">./gradlew</span> :app:assembleDebug</code></pre>
+      </div>
+      <ul class="rm-chips">
+        <li><b>Kotlin</b><span>Jetpack Compose</span></li>
+        <li><b>Room</b><span>本地缓存</span></li>
+        <li><b>WorkManager</b><span>后台巡检</span></li>
+        <li><b>OkHttp + Jsoup</b><span>直连解析</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="sf-inner">
+    <div class="sf-brand">
+      <img src="assets/scnujw-mark.svg" alt="" width="20" height="20" loading="lazy" decoding="async">
+      <span>ScnuJw · 个人开源项目，与华南师范大学官方无关</span>
+    </div>
+    <div class="sf-links">
+      <a data-gh="" href="https://github.com/azurenigmas/ScnuJw" target="_blank" rel="noopener">GitHub</a>
+      <a data-gh="/releases" href="https://github.com/azurenigmas/ScnuJw/releases" target="_blank" rel="noopener">Releases</a>
+      <a data-gh="/issues" href="https://github.com/azurenigmas/ScnuJw/issues" target="_blank" rel="noopener">反馈</a>
+    </div>
+  </div>
+</footer>
+
+<script src="js/app.js" defer></script>
+</body>
+</html>

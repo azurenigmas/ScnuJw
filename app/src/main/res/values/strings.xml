@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SCNU 教务</string>
+    <string name="widget_week_label">整周课表</string>
+    <string name="widget_week_desc">支持时段分页与大尺寸全天全景视图，周日晚自动预告下周课表</string>
+    <string name="widget_day_label">今日课表</string>
+    <string name="widget_day_desc">自由缩放 4×1 紧凑条 / 2×2 聚焦 / 4×2 时间轴，课后无缝切换明日预告</string>
+    <string name="widget_agenda_label">考程与作业</string>
+    <string name="widget_agenda_desc">集中展示近期考试安排与待提交作业，48 小时内自动赤陶高亮</string>
+    <string name="widget_action_prev">上一个</string>
+    <string name="widget_action_next">下一个</string>
+    <string name="widget_action_today">回到当前</string>
+    <string name="widget_action_refresh">立即刷新</string>
+</resources>
