@@ -70,8 +70,8 @@ import com.azur.scnujw.ui.theme.AppMotion
 import com.azur.scnujw.ui.theme.ColorTokens
 import com.azur.scnujw.ui.theme.ScnuType
 import com.azur.scnujw.util.DisplayTextFormatter
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.azur.scnujw.ui.components.rememberSafeLayerBackdrop
+import com.azur.scnujw.ui.components.safeLayerBackdrop
 
 /** 一行最多放的评分选项数：5 个等级正好一行。 */
 private const val OptionsPerRow = 5
@@ -108,7 +108,7 @@ fun RootEvaluationOverlay(
             ServiceTileMorphStart(service = HubService.EVALUATION, evaluation = state)
         }
     ) { close ->
-        val listBackdrop = rememberLayerBackdrop()
+        val listBackdrop = rememberSafeLayerBackdrop()
         val barHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 56.dp
         Box(modifier = Modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalDetailTopInset provides barHeight) {
@@ -118,7 +118,7 @@ fun RootEvaluationOverlay(
                     onRetry = onRefresh,
                     modifier = Modifier
                         .fillMaxSize()
-                        .layerBackdrop(listBackdrop)
+                        .safeLayerBackdrop(listBackdrop)
                         .ambientFill(LocalAmbientBackdrop.current)
                 )
             }
@@ -189,7 +189,7 @@ fun RootEvaluationFormOverlay(
             }
         }
     ) { close ->
-        val listBackdrop = rememberLayerBackdrop()
+        val listBackdrop = rememberSafeLayerBackdrop()
         val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 56.dp
         val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val form = state.form
@@ -200,7 +200,7 @@ fun RootEvaluationFormOverlay(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(listBackdrop)
+                    .safeLayerBackdrop(listBackdrop)
                     .ambientFill(LocalAmbientBackdrop.current)
             ) {
                 if (form == null) {

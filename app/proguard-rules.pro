@@ -39,6 +39,7 @@
 }
 
 # Android AppWidget & BroadcastReceivers
+-keep public class com.azur.scnujw.CrashReportActivity
 -keep public class com.azur.scnujw.widget.** extends android.appwidget.AppWidgetProvider
 -keep public class com.azur.scnujw.widget.WidgetTickReceiver
 -keep public class com.azur.scnujw.worker.BootCompletedReceiver

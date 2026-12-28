@@ -32,10 +32,10 @@ import com.azur.scnujw.ui.components.LocalGlassBackdrop
 import com.azur.scnujw.ui.components.RootProxyWarningOverlay
 import com.azur.scnujw.ui.components.RootUpdateOverlay
 import com.azur.scnujw.ui.components.SessionHost
+import com.azur.scnujw.ui.components.rememberSafeLayerBackdrop
+import com.azur.scnujw.ui.components.safeLayerBackdrop
 import com.azur.scnujw.ui.screens.LoginScreen
 import com.azur.scnujw.ui.theme.ScnuTheme
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 class MainActivity : ComponentActivity() {
 
@@ -51,7 +51,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        if (CrashGuard.checkPreviousCrashAndArmBootFuse(this)) {
+            finish()
+            return
+        }
+        runCatching { enableEdgeToEdge() }
         handleDeepLink(intent)
 
         setContent {
@@ -69,7 +73,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                 }
-                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                runCatching { enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style) }
             }
 
             ScnuTheme(darkTheme = darkTheme) {
@@ -83,7 +87,7 @@ class MainActivity : ComponentActivity() {
                     is UpdateState.Downloading -> state.release
                     else -> null
                 }
-                val updateBackdrop = rememberLayerBackdrop()
+                val updateBackdrop = rememberSafeLayerBackdrop()
 
                 // 延迟至首次进入主界面后再申请通知权限，避免登录前打断用户
                 LaunchedEffect(session) {
@@ -95,7 +99,7 @@ class MainActivity : ComponentActivity() {
 
                 Box(modifier = Modifier.fillMaxSize()) {
                     val backdropModifier = if (pendingRelease != null || proxyWarning != null) {
-                        Modifier.layerBackdrop(updateBackdrop)
+                        Modifier.safeLayerBackdrop(updateBackdrop)
                     } else {
                         Modifier
                     }
@@ -148,6 +152,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+
+        window.decorView.postDelayed({
+            CrashGuard.markBootHealthy(this)
+        }, 1500L)
     }
 
     override fun onNewIntent(intent: Intent) {

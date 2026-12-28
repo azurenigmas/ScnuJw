@@ -8,6 +8,8 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -92,15 +95,9 @@ private fun rememberNow(): Long {
     return now
 }
 
-/** 距考试：满 1 天按天，不足 1 天按小时，不足 1 小时按分钟。 */
-private fun countdownText(target: Long, now: Long, suffix: String): String {
-    val left = (target - now).coerceAtLeast(0L)
-    return when {
-        left >= DAY_MS -> "${left / DAY_MS} 天$suffix"
-        left >= HOUR_MS -> "${left / HOUR_MS} 小时$suffix"
-        else -> "${(left / MINUTE_MS).coerceAtLeast(1L)} 分钟$suffix"
-    }
-}
+/** 距考试：跨自然日按日历天数显示，当日按小时 / 分钟显示。 */
+private fun countdownText(target: Long, now: Long, suffix: String): String =
+    DisplayTextFormatter.formatExamCountdown(target, now, suffix = suffix)
 
 fun weightedGpa(grades: List<Grade>): Double {
     val valid = grades.filter { it.gpa >= 0 && it.credit > 0 }
@@ -546,8 +543,8 @@ fun GradesImmersiveList(
                     modifier = Modifier
                         .fillMaxWidth()
                         .groupedRow(index, secondClass.size)
-                        .height(66.dp)
-                        .padding(horizontal = 18.dp),
+                        .heightIn(min = 66.dp)
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -588,6 +585,7 @@ fun GradesImmersiveList(
  * 全屏考试：每场一张纯白卡片，左栏 82dp 衬线大日期 + 时段，0.5dp 竖向发丝线，右栏课程名 + 考场标签。
  * 校区仅在与本学期大多数考试不同时才附加，消除重复噪音。
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ExamsImmersiveList(exams: List<Exam>, modifier: Modifier = Modifier, loading: String? = null) {
     val now = rememberNow()
@@ -621,7 +619,7 @@ fun ExamsImmersiveList(exams: List<Exam>, modifier: Modifier = Modifier, loading
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.width(82.dp)) {
+                Column(modifier = Modifier.widthIn(min = 82.dp, max = 104.dp)) {
                     Text(
                         text = schedule?.monthDay ?: "—",
                         style = ScnuType.numeral(
@@ -629,15 +627,19 @@ fun ExamsImmersiveList(exams: List<Exam>, modifier: Modifier = Modifier, loading
                             letterSpacing = (-0.22).sp,
                             lineHeight = 26.sp,
                             color = if (past) ColorTokens.TextTertiary else ColorTokens.TextPrimary
-                        )
+                        ),
+                        maxLines = 1,
+                        softWrap = false
                     )
                     Text(
                         text = schedule?.timeRange?.ifBlank { null } ?: exam.timeText.ifBlank { "时间待定" },
                         style = ScnuType.numeric(fontSize = 11.5.sp, color = ColorTokens.TextSecondary),
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                Spacer(Modifier.width(10.dp))
                 Box(
                     modifier = Modifier
                         .width(0.5.dp)
@@ -663,7 +665,12 @@ fun ExamsImmersiveList(exams: List<Exam>, modifier: Modifier = Modifier, loading
                         }
                         if (countdown.isNotEmpty()) {
                             Spacer(Modifier.width(8.dp))
-                            Text(countdown, style = ScnuType.numeric(fontSize = 11.5.sp, color = ColorTokens.TextTertiary))
+                            Text(
+                                text = countdown,
+                                style = ScnuType.numeric(fontSize = 11.5.sp, color = ColorTokens.TextTertiary),
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     }
                     val tags = buildList {
@@ -675,7 +682,10 @@ fun ExamsImmersiveList(exams: List<Exam>, modifier: Modifier = Modifier, loading
                     }
                     if (tags.isNotEmpty()) {
                         Spacer(Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             tags.forEach { ExamTag(it) }
                         }
                     }

@@ -28,8 +28,8 @@ import com.azur.scnujw.ui.screens.TermChip
 import com.azur.scnujw.ui.screens.TextbookImmersiveList
 import com.azur.scnujw.ui.screens.TopBarRefreshButton
 import com.azur.scnujw.ui.theme.ColorTokens
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.azur.scnujw.ui.components.rememberSafeLayerBackdrop
+import com.azur.scnujw.ui.components.safeLayerBackdrop
 
 /**
  * 教材信息全屏页：从功能页「教务服务」Bento 磁贴原位形变铺满屏幕，返回时原路缩回磁贴。
@@ -70,7 +70,7 @@ fun RootTextbookOverlay(
             )
         }
     ) { close ->
-        val listBackdrop = rememberLayerBackdrop()
+        val listBackdrop = rememberSafeLayerBackdrop()
         val barHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 56.dp
         Box(modifier = Modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalDetailTopInset provides barHeight) {
@@ -82,7 +82,7 @@ fun RootTextbookOverlay(
                     onRetry = onRefresh,
                     modifier = Modifier
                         .fillMaxSize()
-                        .layerBackdrop(listBackdrop)
+                        .safeLayerBackdrop(listBackdrop)
                         .ambientFill(LocalAmbientBackdrop.current)
                 )
             }

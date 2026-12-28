@@ -45,6 +45,8 @@ class ScnuApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        if (CrashGuard.isCrashProcess(this)) return
+        CrashGuard.install(this)
         DebugDump.init(this)
         container = AppContainer(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
@@ -63,13 +65,19 @@ class ScnuApplication : Application() {
             override fun onActivityDestroyed(activity: Activity) = Unit
         })
 
-        // 仅做轻量幂等操作：建通知渠道 + 挂载后台定期任务，不在主线程触碰 Keystore 或 Room
-        container.notifier.ensureChannels()
-        AcademicSyncWorker.schedule(this)
+        // 仅做轻量幂等操作：建通知渠道 + 后台挂载定期任务，不在主线程触碰 Keystore、Room 或同步调度 WorkManager
+        runCatching { container.notifier.ensureChannels() }
+            .onFailure { Log.w(PROBE_TAG, "ensureChannels failed", it) }
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching { AcademicSyncWorker.schedule(this@ScnuApplication) }
+                .onFailure { Log.w(PROBE_TAG, "WorkManager schedule failed", it) }
+        }
 
         if (BuildConfig.DEBUG) {
-            registerCertificateProbe()
-            registerTextbookProbe()
+            runCatching {
+                registerCertificateProbe()
+                registerTextbookProbe()
+            }.onFailure { Log.w(PROBE_TAG, "register debug probes failed", it) }
         }
     }
 

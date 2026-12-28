@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -306,7 +307,7 @@ private fun HubPageHeader(
     termLabel: String,
     onUrgentAssignmentsClick: () -> Unit = {}
 ) {
-    val examDays = nextExam?.let { ((it.timestamp - now).coerceAtLeast(0L) / DAY_MS).toInt() }
+    val examDays = nextExam?.let { DisplayTextFormatter.calendarDaysUntil(it.timestamp, now).coerceAtLeast(0L).toInt() }
     val (pillText, pillAccent) = when {
         urgentAssignments > 0 -> "$urgentAssignments 项作业临期" to ColorTokens.UrgentAccent
         examDays != null && examDays <= 14 -> {
@@ -802,10 +803,11 @@ private fun FilesCompactTile(
     onClick: (() -> Rect) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     BentoGlassCard(
         onClick = onClick,
         hidden = hidden,
-        modifier = modifier.height(104.dp)
+        modifier = modifier.height(104.dp * fontScale)
     ) {
         FilesCompactBody(files, loading, error)
     }
@@ -883,10 +885,11 @@ private fun AnnouncementsCompactTile(
     onClick: (() -> Rect) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     BentoGlassCard(
         onClick = onClick,
         hidden = hidden,
-        modifier = modifier.height(104.dp)
+        modifier = modifier.height(104.dp * fontScale)
     ) {
         AnnouncementsCompactBody(announcements, quizzes, loading, error)
     }
@@ -971,11 +974,12 @@ private fun GradesMetricTile(
     modifier: Modifier = Modifier
 ) {
     val tone = CoursePalette.tone(1)
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     BentoGlassCard(
         onClick = onClick,
         washTint = if (grades.isNotEmpty()) tone.tint else null,
         hidden = hidden,
-        modifier = modifier.height(156.dp)
+        modifier = modifier.height(156.dp * fontScale)
     ) {
         GradesMetricBody(grades, loading, error)
     }
@@ -1076,11 +1080,12 @@ private fun ExamsMetricTile(
     modifier: Modifier = Modifier
 ) {
     val tone = CoursePalette.tone(4)
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     BentoGlassCard(
         onClick = onClick,
         washTint = if (nextExam != null) tone.tint else null,
         hidden = hidden,
-        modifier = modifier.height(156.dp)
+        modifier = modifier.height(156.dp * fontScale)
     ) {
         ExamsMetricBody(exams, nextExam, now, loading, error)
     }
@@ -1108,9 +1113,10 @@ private fun ColumnScope.ExamsMetricBody(
     val (heroNum, heroUnit) = remember(nextExam, unscheduled.size, allPast, now) {
         when {
             nextExam != null -> {
+                val days = DisplayTextFormatter.calendarDaysUntil(nextExam.timestamp, now)
                 val left = (nextExam.timestamp - now).coerceAtLeast(0L)
                 when {
-                    left >= DAY_MS -> "${left / DAY_MS}" to "天后"
+                    days > 0L -> "$days" to "天后"
                     left >= HOUR_MS -> "${left / HOUR_MS}" to "小时后"
                     else -> "今日" to ""
                 }
@@ -1235,11 +1241,12 @@ private fun AcademicProgressBannerTile(
     hidden: Boolean,
     onClick: (() -> Rect) -> Unit
 ) {
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     BentoGlassCard(
         onClick = onClick,
         washTint = CoursePalette.tone(0).tint,
         hidden = hidden,
-        modifier = Modifier.fillMaxWidth().height(114.dp)
+        modifier = Modifier.fillMaxWidth().height(114.dp * fontScale)
     ) {
         AcademicProgressBannerBody(academic, loading, error)
     }
@@ -1439,6 +1446,7 @@ private fun ServiceBentoSection(
     onOpenTextbooks: (() -> Rect) -> Unit,
     onOpenCertificate: (() -> Rect) -> Unit
 ) {
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1450,14 +1458,14 @@ private fun ServiceBentoSection(
             BentoGlassCard(
                 onClick = onOpenEvaluation,
                 hidden = hiddenService == HubService.EVALUATION,
-                modifier = Modifier.weight(1f).height(108.dp)
+                modifier = Modifier.weight(1f).height(108.dp * fontScale)
             ) {
                 EvaluationServiceBody(evaluation)
             }
             BentoGlassCard(
                 onClick = onOpenTextbooks,
                 hidden = hiddenService == HubService.TEXTBOOKS,
-                modifier = Modifier.weight(1f).height(108.dp)
+                modifier = Modifier.weight(1f).height(108.dp * fontScale)
             ) {
                 TextbookServiceBody(textbooks, textbookLoading)
             }
@@ -1467,7 +1475,7 @@ private fun ServiceBentoSection(
             onClick = onOpenCertificate,
             hidden = hiddenService == HubService.CERTIFICATE,
             padding = 0.dp,
-            modifier = Modifier.fillMaxWidth().height(74.dp)
+            modifier = Modifier.fillMaxWidth().height(74.dp * fontScale)
         ) {
             CertificateServiceBody(certificate)
         }

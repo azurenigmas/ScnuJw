@@ -32,8 +32,8 @@ import com.azur.scnujw.ui.screens.ServiceTileMorphStart
 import com.azur.scnujw.ui.screens.TopBarRefreshButton
 import com.azur.scnujw.ui.theme.AppMotion
 import com.azur.scnujw.ui.theme.ColorTokens
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.azur.scnujw.ui.components.rememberSafeLayerBackdrop
+import com.azur.scnujw.ui.components.safeLayerBackdrop
 
 /**
  * 电子证明全屏页：从功能页「教务服务」磁贴或成绩 / 学业顶栏胶囊原位形变铺满屏幕，返回时原路缩回来源。
@@ -78,7 +78,7 @@ fun RootCertificateOverlay(
             { ServiceTileMorphStart(service = HubService.CERTIFICATE, certificate = state) }
         } else null
     ) { close ->
-        val listBackdrop = rememberLayerBackdrop()
+        val listBackdrop = rememberSafeLayerBackdrop()
         val barHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 56.dp
         Box(modifier = Modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalDetailTopInset provides barHeight) {
@@ -93,7 +93,7 @@ fun RootCertificateOverlay(
                     onRefresh = onRefresh,
                     modifier = Modifier
                         .fillMaxSize()
-                        .layerBackdrop(listBackdrop)
+                        .safeLayerBackdrop(listBackdrop)
                         .ambientFill(LocalAmbientBackdrop.current)
                 )
             }

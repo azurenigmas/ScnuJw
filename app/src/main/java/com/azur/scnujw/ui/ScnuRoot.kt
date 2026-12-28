@@ -87,8 +87,8 @@ import com.azur.scnujw.ui.screens.courseToneKey
 import com.azur.scnujw.ui.screens.isUnseen
 import com.azur.scnujw.ui.theme.AppMotion
 import com.azur.scnujw.ui.theme.ColorTokens
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.azur.scnujw.ui.components.rememberSafeLayerBackdrop
+import com.azur.scnujw.ui.components.safeLayerBackdrop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -255,8 +255,8 @@ fun ScnuRoot(
     val textbookProgress = remember { Animatable(0f, visibilityThreshold = AppMotion.PreciseThreshold) }
     val certificateProgress = remember { Animatable(0f, visibilityThreshold = AppMotion.PreciseThreshold) }
     val navInsets = WindowInsets.navigationBars
-    val glassBackdrop = rememberLayerBackdrop()
-    val ambientBackdrop = rememberLayerBackdrop()
+    val glassBackdrop = rememberSafeLayerBackdrop()
+    val ambientBackdrop = rememberSafeLayerBackdrop()
 
     val startDate = LocalDate.ofEpochDay(settings.semesterStartEpochDay)
 
@@ -329,10 +329,10 @@ fun ScnuRoot(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .layerBackdrop(ambientBackdrop)
+                    .safeLayerBackdrop(ambientBackdrop)
                     .ambientBackground()
             )
-            Box(Modifier.fillMaxSize().layerBackdrop(glassBackdrop)) {
+            Box(Modifier.fillMaxSize().safeLayerBackdrop(glassBackdrop)) {
                 RootTabHost(
                     selected = currentTab,
                     modifier = Modifier.fillMaxSize(),

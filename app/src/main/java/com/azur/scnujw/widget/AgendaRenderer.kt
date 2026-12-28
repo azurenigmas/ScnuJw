@@ -55,7 +55,11 @@ internal object AgendaRenderer {
                         badge = "考试",
                         title = DisplayTextFormatter.cleanCourseName(exam.name),
                         subtitle = meta.ifBlank { exam.timeText.ifBlank { "考场待定" } },
-                        trailing = formatRemaining(remaining),
+                        trailing = if (exam.timestamp > nowMs) {
+                            DisplayTextFormatter.formatExamCountdown(exam.timestamp, nowMs, suffix = "后", compact = true)
+                        } else {
+                            "待定"
+                        },
                         urgent = remaining != null && remaining <= URGENT_WINDOW_MS,
                         isExam = true,
                         sortTime = if (exam.timestamp > 0L) exam.timestamp else Long.MAX_VALUE - 1

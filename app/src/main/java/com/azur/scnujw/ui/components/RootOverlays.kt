@@ -102,8 +102,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.CompositionLocalProvider
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.azur.scnujw.ui.components.rememberSafeLayerBackdrop
+import com.azur.scnujw.ui.components.safeLayerBackdrop
 import com.azur.scnujw.data.SectionTimes
 import com.azur.scnujw.data.update.AppUpdater
 import com.azur.scnujw.ui.screens.TermChip
@@ -440,7 +440,7 @@ fun RootHubOverlay(
         }
     ) { close ->
         // 列表铺满浮层、从玻璃顶栏下方滚过；顶栏取列表画面做液态玻璃，并自己让出状态栏
-        val listBackdrop = rememberLayerBackdrop()
+        val listBackdrop = rememberSafeLayerBackdrop()
         val barHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 56.dp
         Box(modifier = Modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalDetailTopInset provides barHeight) {
@@ -467,7 +467,7 @@ fun RootHubOverlay(
                     // 页底铺环境光（同时录进顶栏的背景源），列表卡片半透明透出光斑，与功能页卡片同材质
                     modifier = Modifier
                         .fillMaxSize()
-                        .layerBackdrop(listBackdrop)
+                        .safeLayerBackdrop(listBackdrop)
                         .ambientFill(LocalAmbientBackdrop.current)
                 )
             }

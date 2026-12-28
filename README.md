@@ -6,9 +6,9 @@
 
 **华南师范大学教务与砺儒云原生 Android 客户端**
 
-![Version](https://img.shields.io/badge/Version-1.0.0-111318?style=flat-square)
+![Version](https://img.shields.io/badge/Version-1.0.1-111318?style=flat-square)
 ![Platform](https://img.shields.io/badge/Android-8.0%2B-111318?style=flat-square)
-![Size](https://img.shields.io/badge/APK-2.97%20MB-111318?style=flat-square)
+![Size](https://img.shields.io/badge/APK-2.99%20MB-111318?style=flat-square)
 ![Architecture](https://img.shields.io/badge/Architecture-Local%20Only-111318?style=flat-square)
 ![Backend](https://img.shields.io/badge/Backend-None-111318?style=flat-square)
 
@@ -110,7 +110,7 @@ ScnuJw 是一个面向华南师范大学（SCNU）学生的原生 Android 客户
 
 | 构建类型 | 包名 | 说明 |
 | :--- | :--- | :--- |
-| 正式版（Release） | `com.azur.scnujw` | 正式签名包，开启代码与资源缩减（约 2.97 MB），关闭诊断日志 |
+| 正式版（Release） | `com.azur.scnujw` | 正式签名包，开启代码与资源缩减（约 2.99 MB），关闭诊断日志 |
 | 调试版（Debug） | `com.azur.scnujw.debug` | 可与正式版并存，各自独立保存登录态与本地缓存 |
 
 首次从调试版换到正式版，需要在正式版登录一次。调试版请用之后构建的调试包更新。

@@ -15,6 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 
 /**
  * 统一物理弹簧参数。全部动效由弹簧驱动，禁止 Crossfade / fadeIn / fadeOut。
@@ -24,8 +26,17 @@ object AppMotion {
     fun reduced(): Boolean {
         val reduced by produceState(!ValueAnimator.areAnimatorsEnabled()) {
             val durationScale = coroutineContext[MotionDurationScale]
-            snapshotFlow { durationScale?.scaleFactor == 0f || !ValueAnimator.areAnimatorsEnabled() }
-                .collect { value = it }
+            // Compose 1.13 的 MotionDurationScaleImpl.scaleFactor 首次读取会懒注册系统监听并写入 MutableFloatState，
+            // 必须先在 snapshotFlow 的 ReadonlySnapshot 之外预热一次，否则必抛 Cannot modify a state object in a read-only snapshot。
+            val initial = runCatching { durationScale?.scaleFactor == 0f }.getOrDefault(false) ||
+                !ValueAnimator.areAnimatorsEnabled()
+            value = initial
+            if (durationScale != null) {
+                runCatching {
+                    snapshotFlow { durationScale.scaleFactor == 0f || !ValueAnimator.areAnimatorsEnabled() }
+                        .collect { value = it }
+                }
+            }
         }
         return reduced
     }
@@ -180,7 +191,18 @@ fun ScnuTheme(darkTheme: Boolean = false, content: @Composable () -> Unit) {
         )
     }
 
-    CompositionLocalProvider(LocalScnuColors provides colors) {
+    val baseDensity = LocalDensity.current
+    val clampedDensity = remember(baseDensity) {
+        Density(
+            density = baseDensity.density,
+            fontScale = baseDensity.fontScale.coerceIn(0.85f, 1.2f)
+        )
+    }
+
+    CompositionLocalProvider(
+        LocalScnuColors provides colors,
+        LocalDensity provides clampedDensity
+    ) {
         MaterialTheme(
             colorScheme = materialColors,
             typography = Typography(),

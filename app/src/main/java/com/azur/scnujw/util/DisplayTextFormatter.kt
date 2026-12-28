@@ -1,5 +1,9 @@
 package com.azur.scnujw.util
 
+import java.time.Instant
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+
 /**
  * 前端数据清洗工具层：所有接口原始文本在进入 UI 渲染前，统一在这里标准化。
  */
@@ -158,4 +162,36 @@ object DisplayTextFormatter {
 
     /** 文本是否以数字开头（可用衬线大数字展示）。 */
     fun isNumericScore(raw: String): Boolean = LeadingNumber.find(raw.trim())?.range?.first == 0
+
+    /**
+     * 目标时间距今天的自然日历天数差（按本地日期相减，保证 01/04 与 01/05 永远相差 1 天，
+     * 不会因为按 24 小时向下取整导致相邻两天的考试显示同一天数）。
+     */
+    fun calendarDaysUntil(
+        targetMs: Long,
+        nowMs: Long,
+        zone: ZoneId = ZoneId.systemDefault()
+    ): Long {
+        val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+        val targetDate = Instant.ofEpochMilli(targetMs).atZone(zone).toLocalDate()
+        return ChronoUnit.DAYS.between(today, targetDate)
+    }
+
+    /** 考试倒计时：跨自然日按日历天数显示，当日开考再按小时 / 分钟显示。 */
+    fun formatExamCountdown(
+        targetMs: Long,
+        nowMs: Long,
+        suffix: String = "后",
+        compact: Boolean = false,
+        zone: ZoneId = ZoneId.systemDefault()
+    ): String {
+        val left = (targetMs - nowMs).coerceAtLeast(0L)
+        val days = calendarDaysUntil(targetMs, nowMs, zone)
+        val gap = if (compact) "" else " "
+        return when {
+            days > 0L -> "$days${gap}天$suffix"
+            left >= 3600_000L -> "${left / 3600_000L}${gap}小时$suffix"
+            else -> "${(left / 60_000L).coerceAtLeast(1L)}${gap}分钟$suffix"
+        }
+    }
 }

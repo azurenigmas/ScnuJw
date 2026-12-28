@@ -94,11 +94,12 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.azur.scnujw.ui.LoginStage
+import com.azur.scnujw.ui.components.GlassRenderPolicy
 import com.azur.scnujw.ui.components.ambientBackground
 import com.azur.scnujw.ui.components.liquidGlass
+import com.azur.scnujw.ui.components.rememberSafeLayerBackdrop
+import com.azur.scnujw.ui.components.safeLayerBackdrop
 import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.azur.scnujw.ui.icons.Glyph
 import com.azur.scnujw.ui.icons.LinearGlyph
 import com.azur.scnujw.ui.theme.AppMotion
@@ -132,11 +133,13 @@ fun LoginScreen(
     entranceReady: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    val glass = rememberLayerBackdrop()
+    val glass = rememberSafeLayerBackdrop()
     Box(modifier = modifier.fillMaxSize()) {
-        // 环境光与课表色块墙一起录入玻璃背景源，输入卡与按钮从这里取画面
-        Box(Modifier.fillMaxSize().layerBackdrop(glass).ambientBackground()) {
-            CourseTileWall(ready = entranceReady, modifier = Modifier.fillMaxSize())
+        // 环境光与课表色块墙一起录入玻璃背景源，输入卡与按钮从这里取画面；安全渲染模式下跳过离屏合成色块墙
+        Box(Modifier.fillMaxSize().safeLayerBackdrop(glass).ambientBackground()) {
+            if (GlassRenderPolicy.useBackdrop) {
+                CourseTileWall(ready = entranceReady, modifier = Modifier.fillMaxSize())
+            }
         }
         LoginContent(stage, error, onLogin, onInputChange, glass, entranceReady)
     }
