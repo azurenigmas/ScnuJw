@@ -389,8 +389,6 @@
   const dlLabel = $('#btn-download-label');
   const dlWinBtn = $('#btn-download-win');
   const dlWinLabel = $('#btn-download-win-label');
-  const dlWinZipBtn = $('#btn-download-win-zip');
-  const dlWinZipLabel = $('#btn-download-win-zip-label');
   let manifestData = null;
   const resolvedRoutes = {};
   const probePromises = {};
@@ -472,9 +470,6 @@
   bindFastDownload(dlWinBtn, dlWinLabel, 'win_setup', () =>
     manifestData?.desktop ? { cdn: manifestData.desktop.cdnInstallerUrl, gh: manifestData.desktop.installerUrl } : null
   );
-  bindFastDownload(dlWinZipBtn, dlWinZipLabel, 'win_zip', () =>
-    manifestData?.desktop ? { cdn: manifestData.desktop.cdnZipUrl, gh: manifestData.desktop.zipUrl } : null
-  );
 
   fetch('./latest.json', { cache: 'no-cache' })
     .then((r) => (r.ok ? r.json() : null))
@@ -484,9 +479,8 @@
       const meta = $('#rel-meta');
       if (meta) meta.textContent = `最新版本 v${data.version} · Android 8.0+ / Windows 10+`;
 
-      const apkMb = data.sizeBytes ? `${(data.sizeBytes / 1048576).toFixed(2)} MB` : '';
       const androidMeta = $('#rel-android-meta');
-      if (androidMeta) androidMeta.textContent = `v${data.version}${apkMb ? ` · ${apkMb}` : ''} · Android 8.0+`;
+      if (androidMeta) androidMeta.textContent = `v${data.version} · Android 8.0+`;
       if (dlLabel) dlLabel.textContent = `下载 Android v${data.version}`;
       if (data.sizeBytes > 0) {
         startArtifactProbe('android', data.cdnApkUrl, data.apkUrl, dlBtn);
@@ -495,16 +489,10 @@
       if (data.desktop && (data.desktop.installerUrl || data.desktop.cdnInstallerUrl)) {
         const d = data.desktop;
         const ver = d.version || data.version;
-        const setupMb = d.installerSizeBytes ? `${(d.installerSizeBytes / 1048576).toFixed(2)} MB` : '';
-        const zipMb = d.zipSizeBytes ? `${(d.zipSizeBytes / 1048576).toFixed(2)} MB` : '';
         const winMeta = $('#rel-win-meta');
-        if (winMeta) winMeta.textContent = `v${ver}${setupMb ? ` · 安装包 ${setupMb}` : ''} · Windows 10/11 x64`;
-        if (dlWinLabel) dlWinLabel.textContent = `下载 Windows 安装包 v${ver}`;
-        if (dlWinZipLabel && zipMb) dlWinZipLabel.textContent = `便携版 (.zip · ${zipMb})`;
+        if (winMeta) winMeta.textContent = `v${ver} · Windows 10/11 x64`;
+        if (dlWinLabel) dlWinLabel.textContent = `下载 Windows v${ver}`;
         startArtifactProbe('win_setup', d.cdnInstallerUrl, d.installerUrl, dlWinBtn);
-        if (d.zipUrl || d.cdnZipUrl) {
-          startArtifactProbe('win_zip', d.cdnZipUrl, d.zipUrl, dlWinZipBtn);
-        }
       }
     })
     .catch(() => {});
