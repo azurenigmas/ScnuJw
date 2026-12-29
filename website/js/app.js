@@ -410,18 +410,25 @@
 
   function startArtifactProbe(key, cdnUrl, ghUrl, btn) {
     if (!ghUrl && !cdnUrl) return Promise.resolve(REPO + '/releases/latest');
+    const seen = new Set();
     const tasks = [];
+    const addProbe = (probeUrl, targetUrl) => {
+      if (!probeUrl || !targetUrl || seen.has(targetUrl)) return;
+      seen.add(targetUrl);
+      tasks.push(probeEndpoint(probeUrl, targetUrl));
+    };
     if (cdnUrl) {
-      tasks.push(probeEndpoint(cdnUrl, cdnUrl));
+      addProbe(cdnUrl, cdnUrl);
     }
     if (ghUrl) {
-      const proxyUrl = `https://gh-proxy.com/${ghUrl}`;
-      tasks.push(probeEndpoint(proxyUrl, proxyUrl));
+      addProbe(`https://edgeone.gh-proxy.com/${ghUrl}`, `https://edgeone.gh-proxy.com/${ghUrl}`);
+      addProbe(`https://gh-proxy.com/${ghUrl}`, `https://gh-proxy.com/${ghUrl}`);
+      addProbe(`https://hk.gh-proxy.com/${ghUrl}`, `https://hk.gh-proxy.com/${ghUrl}`);
     }
     if (REPO_SLUG && ghUrl) {
-      tasks.push(probeEndpoint(`https://api.github.com/repos/${REPO_SLUG}/releases/latest`, ghUrl));
+      addProbe(`https://api.github.com/repos/${REPO_SLUG}/releases/latest`, ghUrl);
     }
-    const fallbackUrl = cdnUrl || (ghUrl ? `https://gh-proxy.com/${ghUrl}` : (REPO + '/releases/latest'));
+    const fallbackUrl = cdnUrl || (ghUrl ? `https://edgeone.gh-proxy.com/${ghUrl}` : (REPO + '/releases/latest'));
 
     const race = tasks.length
       ? Promise.any(tasks).then((win) => win.url).catch(() => fallbackUrl)

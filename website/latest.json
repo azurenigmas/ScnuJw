@@ -10,7 +10,7 @@
   "desktop": {
     "version": "1.0.2",
     "installerUrl": "https://github.com/azurenigmas/ScnuJw/releases/download/v1.0.2/scnujw-setup-1.0.2-amd64.exe",
-    "cdnInstallerUrl": "https://fastly.jsdelivr.net/gh/azurenigmas/ScnuJw@dist/scnujw-setup-1.0.2-amd64-a54c9992.exe",
+    "cdnInstallerUrl": "https://edgeone.gh-proxy.com/https://github.com/azurenigmas/ScnuJw/releases/download/v1.0.2/scnujw-setup-1.0.2-amd64.exe",
     "installerSizeBytes": 7464793,
     "installerSha256": "a54c9992b9ae8aa351733d3211e31acf31f416e01f329c67a64df664f25b7b10",
     "zipUrl": "https://github.com/azurenigmas/ScnuJw/releases/download/v1.0.2/ScnuJw-windows-amd64.zip",
