@@ -67,6 +67,7 @@ import com.azur.scnujw.ui.components.RootFilteredDetailOverlay
 import com.azur.scnujw.ui.components.RootHubOverlay
 import com.azur.scnujw.ui.components.RootMessageDetailOverlay
 import com.azur.scnujw.ui.components.RootMessagesOverlay
+import com.azur.scnujw.ui.components.RootQrTokenScannerOverlay
 import com.azur.scnujw.ui.components.RootSemesterCalibratorOverlay
 import com.azur.scnujw.ui.components.RootTab
 import com.azur.scnujw.ui.components.RootTabHost
@@ -74,6 +75,7 @@ import com.azur.scnujw.ui.components.RootTermPickerOverlay
 import com.azur.scnujw.ui.components.RootTextbookOverlay
 import com.azur.scnujw.ui.components.RootTokenInputOverlay
 import com.azur.scnujw.ui.components.RootWeekPickerOverlay
+import com.azur.scnujw.ui.components.ScannedQrResult
 import com.azur.scnujw.ui.components.ambientBackground
 import com.azur.scnujw.ui.components.ambientFill
 import com.azur.scnujw.ui.components.liquidGlassChip
@@ -173,6 +175,7 @@ fun ScnuRoot(
     var calibratorOpen by rememberSaveable { mutableStateOf(false) }
     var exportPanelOpen by rememberSaveable { mutableStateOf(false) }
     var tokenInputOpen by rememberSaveable { mutableStateOf(false) }
+    var qrScannerOpen by rememberSaveable { mutableStateOf(false) }
     var weekPickerOrigin by remember { mutableStateOf<Rect?>(null) }
     var weekPickerOpen by rememberSaveable { mutableStateOf(false) }
     var messagesOrigin by remember { mutableStateOf<Rect?>(null) }
@@ -835,11 +838,38 @@ fun ScnuRoot(
                     val moodleToken by viewModel.moodleToken.collectAsStateWithLifecycle()
                     RootTokenInputOverlay(
                         bound = moodleToken.isNotBlank(),
+                        tokenValue = moodleToken,
                         onAutoBind = { viewModel.resetMoodleToken() },
+                        onScanPairDesktop = {
+                            tokenInputOpen = false
+                            qrScannerOpen = true
+                        },
                         onSave = viewModel::saveMoodleTokenManually,
                         onDismiss = { tokenInputOpen = false }
                     )
                 }
+            }
+
+            if (qrScannerOpen) {
+                RootQrTokenScannerOverlay(
+                    pairDesktopMode = true,
+                    onScanned = { result ->
+                        qrScannerOpen = false
+                        when (result) {
+                            is ScannedQrResult.PairDesktop -> {
+                                viewModel.pairDesktopWithQr(result.rawUri) { ok, _ ->
+                                    if (ok) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                }
+                            }
+                            is ScannedQrResult.RawToken -> {
+                                viewModel.saveMoodleTokenManually(result.token)
+                            }
+                        }
+                    },
+                    onDismiss = { qrScannerOpen = false }
+                )
             }
 
             val inHub = expanded != null || evaluationOrigin != null || textbookOrigin != null || certificateOpen || currentTab == RootTab.HUB

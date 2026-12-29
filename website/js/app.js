@@ -387,9 +387,13 @@
 
   const dlBtn = $('#btn-download');
   const dlLabel = $('#btn-download-label');
+  const dlWinBtn = $('#btn-download-win');
+  const dlWinLabel = $('#btn-download-win-label');
+  const dlWinZipBtn = $('#btn-download-win-zip');
+  const dlWinZipLabel = $('#btn-download-win-zip-label');
   let manifestData = null;
-  let resolvedUrl = null;
-  let probePromise = null;
+  const resolvedRoutes = {};
+  const probePromises = {};
 
   async function probeEndpoint(probeUrl, targetUrl, timeoutMs = 2600) {
     const ctrl = new AbortController();
@@ -404,29 +408,66 @@
     }
   }
 
-  function startRouteProbe(data) {
-    if (!data || !data.apkUrl) return Promise.resolve(REPO + '/releases/latest');
+  function startArtifactProbe(key, cdnUrl, ghUrl, btn) {
+    if (!ghUrl && !cdnUrl) return Promise.resolve(REPO + '/releases/latest');
     const tasks = [];
-    if (data.cdnApkUrl) {
-      tasks.push(probeEndpoint(data.cdnApkUrl, data.cdnApkUrl));
+    if (cdnUrl) {
+      tasks.push(probeEndpoint(cdnUrl, cdnUrl));
     }
-    if (REPO_SLUG) {
-      tasks.push(probeEndpoint(`https://api.github.com/repos/${REPO_SLUG}/releases/latest`, data.apkUrl));
+    if (ghUrl) {
+      const proxyUrl = `https://gh-proxy.com/${ghUrl}`;
+      tasks.push(probeEndpoint(proxyUrl, proxyUrl));
     }
-    const fallbackUrl = data.sizeBytes > 0
-      ? (data.cdnApkUrl || `https://gh-proxy.com/${data.apkUrl}`)
-      : (REPO + '/releases/latest');
+    if (REPO_SLUG && ghUrl) {
+      tasks.push(probeEndpoint(`https://api.github.com/repos/${REPO_SLUG}/releases/latest`, ghUrl));
+    }
+    const fallbackUrl = cdnUrl || (ghUrl ? `https://gh-proxy.com/${ghUrl}` : (REPO + '/releases/latest'));
 
     const race = tasks.length
       ? Promise.any(tasks).then((win) => win.url).catch(() => fallbackUrl)
       : Promise.resolve(fallbackUrl);
 
-    return race.then((url) => {
-      resolvedUrl = url;
-      if (dlBtn) dlBtn.href = url;
+    const p = race.then((url) => {
+      resolvedRoutes[key] = url;
+      if (btn) btn.href = url;
       return url;
     });
+    probePromises[key] = p;
+    return p;
   }
+
+  function bindFastDownload(btn, labelEl, key, getUrls) {
+    if (!btn) return;
+    btn.addEventListener('click', async (e) => {
+      const urls = getUrls();
+      if (!urls || (!urls.cdn && !urls.gh)) return;
+      if (resolvedRoutes[key]) {
+        btn.href = resolvedRoutes[key];
+        return;
+      }
+      e.preventDefault();
+      const prevText = labelEl ? labelEl.textContent : '';
+      if (labelEl) labelEl.textContent = '正在选择较快线路...';
+      try {
+        const best = await (probePromises[key] || startArtifactProbe(key, urls.cdn, urls.gh, btn));
+        if (labelEl) labelEl.textContent = prevText;
+        location.href = best;
+      } catch {
+        if (labelEl) labelEl.textContent = prevText;
+        location.href = urls.cdn || urls.gh;
+      }
+    });
+  }
+
+  bindFastDownload(dlBtn, dlLabel, 'android', () =>
+    manifestData ? { cdn: manifestData.cdnApkUrl, gh: manifestData.apkUrl } : null
+  );
+  bindFastDownload(dlWinBtn, dlWinLabel, 'win_setup', () =>
+    manifestData?.desktop ? { cdn: manifestData.desktop.cdnInstallerUrl, gh: manifestData.desktop.installerUrl } : null
+  );
+  bindFastDownload(dlWinZipBtn, dlWinZipLabel, 'win_zip', () =>
+    manifestData?.desktop ? { cdn: manifestData.desktop.cdnZipUrl, gh: manifestData.desktop.zipUrl } : null
+  );
 
   fetch('./latest.json', { cache: 'no-cache' })
     .then((r) => (r.ok ? r.json() : null))
@@ -434,39 +475,36 @@
       if (!data || !data.version || !data.apkUrl) return;
       manifestData = data;
       const meta = $('#rel-meta');
-      const mb = data.sizeBytes ? ` · ${(data.sizeBytes / 1048576).toFixed(2)} MB` : '';
-      if (meta) meta.textContent = `v${data.version}${mb} · Android 8.0+`;
-      if (dlLabel) dlLabel.textContent = `下载安装包 v${data.version}`;
+      if (meta) meta.textContent = `最新版本 v${data.version} · Android 8.0+ / Windows 10+`;
+
+      const apkMb = data.sizeBytes ? `${(data.sizeBytes / 1048576).toFixed(2)} MB` : '';
+      const androidMeta = $('#rel-android-meta');
+      if (androidMeta) androidMeta.textContent = `v${data.version}${apkMb ? ` · ${apkMb}` : ''} · Android 8.0+`;
+      if (dlLabel) dlLabel.textContent = `下载 Android v${data.version}`;
       if (data.sizeBytes > 0) {
-        probePromise = startRouteProbe(data);
+        startArtifactProbe('android', data.cdnApkUrl, data.apkUrl, dlBtn);
+      }
+
+      if (data.desktop && (data.desktop.installerUrl || data.desktop.cdnInstallerUrl)) {
+        const d = data.desktop;
+        const ver = d.version || data.version;
+        const setupMb = d.installerSizeBytes ? `${(d.installerSizeBytes / 1048576).toFixed(2)} MB` : '';
+        const zipMb = d.zipSizeBytes ? `${(d.zipSizeBytes / 1048576).toFixed(2)} MB` : '';
+        const winMeta = $('#rel-win-meta');
+        if (winMeta) winMeta.textContent = `v${ver}${setupMb ? ` · 安装包 ${setupMb}` : ''} · Windows 10/11 x64`;
+        if (dlWinLabel) dlWinLabel.textContent = `下载 Windows 安装包 v${ver}`;
+        if (dlWinZipLabel && zipMb) dlWinZipLabel.textContent = `便携版 (.zip · ${zipMb})`;
+        startArtifactProbe('win_setup', d.cdnInstallerUrl, d.installerUrl, dlWinBtn);
+        if (d.zipUrl || d.cdnZipUrl) {
+          startArtifactProbe('win_zip', d.cdnZipUrl, d.zipUrl, dlWinZipBtn);
+        }
       }
     })
     .catch(() => {});
 
-  if (dlBtn) {
-    dlBtn.addEventListener('click', async (e) => {
-      if (!manifestData || manifestData.sizeBytes <= 0) return;
-      if (resolvedUrl) {
-        dlBtn.href = resolvedUrl;
-        return;
-      }
-      e.preventDefault();
-      const prevText = dlLabel ? dlLabel.textContent : '';
-      if (dlLabel) dlLabel.textContent = '正在选择线路...';
-      try {
-        const best = await (probePromise || startRouteProbe(manifestData));
-        if (dlLabel) dlLabel.textContent = prevText;
-        location.href = best;
-      } catch {
-        if (dlLabel) dlLabel.textContent = prevText;
-        location.href = manifestData.cdnApkUrl || manifestData.apkUrl;
-      }
-    });
-  }
-
   const copyBtn = $('#copy-cmd');
   copyBtn.addEventListener('click', async () => {
-    const cmd = 'git clone https://github.com/azurenigmas/ScnuJw.git\ncd ScnuJw\n./gradlew :app:assembleDebug';
+    const cmd = 'git clone https://github.com/azurenigmas/ScnuJw.git\ncd ScnuJw\n./gradlew :app:assembleDebug\ncd desktop && go tool mygo build -platform windows/amd64';
     try { await navigator.clipboard.writeText(cmd); } catch {}
     copyBtn.textContent = '已复制';
     setTimeout(() => { copyBtn.textContent = '复制'; }, 1500);

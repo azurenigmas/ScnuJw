@@ -1,10 +1,21 @@
 {
-  "tag": "v1.0.1",
-  "version": "1.0.1",
-  "versionCode": 2,
-  "apkUrl": "https://github.com/azurenigmas/ScnuJw/releases/download/v1.0.1/app-release.apk",
-  "cdnApkUrl": "https://fastly.jsdelivr.net/gh/azurenigmas/ScnuJw@dist/app-release-v1.0.1-cc20efa6.apk",
-  "sizeBytes": 3131104,
-  "sha256": "cc20efa62118c75dc30ea89b06479b1b890d6bf94ed301ab1f0c40419546ef90",
-  "notes": "修复已知问题"
+  "tag": "v1.0.2",
+  "version": "1.0.2",
+  "versionCode": 3,
+  "apkUrl": "https://github.com/azurenigmas/ScnuJw/releases/download/v1.0.2/app-release.apk",
+  "cdnApkUrl": "https://fastly.jsdelivr.net/gh/azurenigmas/ScnuJw@dist/app-release-v1.0.2-17878923.apk",
+  "sizeBytes": 3886371,
+  "sha256": "178789234dae034e306474af909b553e3ae92d0e34a3259f8632f1afe68db5d1",
+  "notes": "",
+  "desktop": {
+    "version": "1.0.2",
+    "installerUrl": "https://github.com/azurenigmas/ScnuJw/releases/download/v1.0.2/scnujw-setup-1.0.2-amd64.exe",
+    "cdnInstallerUrl": "https://fastly.jsdelivr.net/gh/azurenigmas/ScnuJw@dist/scnujw-setup-1.0.2-amd64-a54c9992.exe",
+    "installerSizeBytes": 7464793,
+    "installerSha256": "a54c9992b9ae8aa351733d3211e31acf31f416e01f329c67a64df664f25b7b10",
+    "zipUrl": "https://github.com/azurenigmas/ScnuJw/releases/download/v1.0.2/ScnuJw-windows-amd64.zip",
+    "cdnZipUrl": "https://fastly.jsdelivr.net/gh/azurenigmas/ScnuJw@dist/ScnuJw-windows-amd64-v1.0.2-cc17b250.zip",
+    "zipSizeBytes": 9513233,
+    "zipSha256": "cc17b250dbd798fa99d83c3f797a62f86fe608326c01a313e59ac0f7748b735b"
+  }
 }

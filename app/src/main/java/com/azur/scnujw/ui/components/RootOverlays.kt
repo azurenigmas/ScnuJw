@@ -1,5 +1,14 @@
 package com.azur.scnujw.ui.components
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color as AndroidColor
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -1170,11 +1179,43 @@ internal fun SheetButton(
 @Composable
 fun RootTokenInputOverlay(
     bound: Boolean,
+    tokenValue: String = "",
     onAutoBind: (() -> Unit)? = null,
+    onScanPairDesktop: (() -> Unit)? = null,
     onSave: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     var value by remember { mutableStateOf("") }
+    var showQr by remember { mutableStateOf(false) }
+    var copied by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val qrBitmap = remember(tokenValue, showQr) {
+        if (!showQr || tokenValue.length != 32) null
+        else runCatching {
+            val size = 420
+            val matrix = QRCodeWriter().encode(tokenValue, BarcodeFormat.QR_CODE, size, size)
+            val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            for (x in 0 until size) {
+                for (y in 0 until size) {
+                    bmp.setPixel(x, y, if (matrix.get(x, y)) AndroidColor.BLACK else AndroidColor.WHITE)
+                }
+            }
+            bmp
+        }.getOrNull()
+    }
+    LaunchedEffect(showQr) {
+        if (showQr) {
+            delay(60_000L)
+            showQr = false
+        }
+    }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(1800L)
+            copied = false
+        }
+    }
+
     MorphOverlay(
         origin = null,
         onDismissed = onDismiss,
@@ -1189,22 +1230,86 @@ fun RootTokenInputOverlay(
         elevation = 20.dp,
         scrimAlpha = 0.24f
     ) { close ->
-        Column(modifier = Modifier.padding(22.dp)) {
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(22.dp)
+        ) {
             Text("砺儒云绑定", style = ScnuType.Headline)
             Spacer(Modifier.height(4.dp))
             Text(
-                text = if (bound) "当前已绑定，可一键重绑或粘贴新密钥覆盖" else "推荐一键自动绑定，也可手动粘贴 32 位十六进制密钥",
+                text = if (bound) "以手机端为准：可扫码对齐电脑端，或复制密钥供电脑端绑定，避免互相顶号" else "请先在手机端一键自动绑定，再同步给电脑端",
                 style = ScnuType.Caption
             )
             if (onAutoBind != null) {
                 Spacer(Modifier.height(14.dp))
                 SheetButton(
                     label = if (bound) "一键重新绑定" else "一键自动绑定",
-                    filled = true,
+                    filled = !bound,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     onAutoBind()
                     close.close()
+                }
+            }
+            if (bound && tokenValue.length == 32) {
+                val canPairDesktop = bound && tokenValue.length == 32
+                Spacer(Modifier.height(14.dp))
+                Text("同步给电脑端", style = ScnuType.Overline)
+                Spacer(Modifier.height(8.dp))
+                if (onScanPairDesktop != null) {
+                    SheetButton(
+                        label = "扫码对齐电脑端",
+                        filled = true,
+                        enabled = canPairDesktop,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        onScanPairDesktop()
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SheetButton(
+                        label = if (copied) "已复制" else "复制密钥",
+                        filled = false,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        cm?.setPrimaryClip(ClipData.newPlainText("ScnuJw Moodle Token", tokenValue))
+                        copied = true
+                    }
+                    SheetButton(
+                        label = if (showQr) "隐藏二维码" else "显示二维码",
+                        filled = false,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        showQr = !showQr
+                    }
+                }
+                if (qrBitmap != null) {
+                    Spacer(Modifier.height(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color.White)
+                            .padding(12.dp)
+                    ) {
+                        Image(
+                            bitmap = qrBitmap.asImageBitmap(),
+                            contentDescription = "砺儒云密钥二维码",
+                            modifier = Modifier.size(180.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "60 秒后自动隐藏 · 仅含 32 位密钥",
+                        style = ScnuType.Caption,
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    )
                 }
             }
             Spacer(Modifier.height(16.dp))

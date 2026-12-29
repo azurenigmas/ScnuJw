@@ -247,7 +247,17 @@ section:not(.hero-space) {
 }
 .rm-left h2 { font-family: var(--display); font-size: clamp(25px, 3vw, 38px); letter-spacing: -.025em; color: var(--ink-hi); margin: 0 0 10px; line-height: 1.15; }
 .rm-left p { font-size: 14.5px; color: var(--text); margin-bottom: 20px; }
-.rm-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+.rm-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.rm-platforms { display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; }
+.rm-plat {
+  padding: 14px 16px; border-radius: 16px;
+  background: var(--control); border: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.rm-plat-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.rm-plat-head strong { font-size: 14px; font-weight: 600; color: var(--ink-hi); }
+.rm-plat-head span { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rm-sub-links { display: flex; gap: 10px; flex-wrap: wrap; }
 
 .rm-terminal {
   min-width: 0; max-width: 100%; border-radius: 18px; overflow: hidden; background: #141821; color: #E6EAF2;

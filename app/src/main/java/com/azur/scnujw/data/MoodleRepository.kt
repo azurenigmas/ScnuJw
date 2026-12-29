@@ -73,8 +73,8 @@ class MoodleRepository(
                 if (message.contains("invalidtoken", ignoreCase = true) ||
                     message.contains("invalid token", ignoreCase = true)
                 ) {
-                    session.fetchOrResetMoodleToken(forceReset = true).getOrThrow()
-                    fetchAndStore()
+                    // 不再静默自动重置 token，避免手机与电脑端互相顶号；引导用户在手机端手动重绑
+                    error("砺儒云密钥已失效，请在「我的 → 砺儒云绑定」中点击一键重新绑定")
                 } else {
                     throw error
                 }

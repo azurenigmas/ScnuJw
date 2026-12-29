@@ -40,8 +40,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // 发版规则：每次发版 versionCode +1；versionName 与 GitHub Release 的 tag（vX.Y.Z）一致
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
         vectorDrawables { useSupportLibrary = true }
     }
 
@@ -129,6 +129,14 @@ dependencies {
 
     // 后台 30 分钟定时同步
     implementation("androidx.work:work-runtime-ktx:2.12.0")
+
+    // 离线扫码同步电脑端 wstoken（CameraX + ZXing Core，无 GMS 依赖）
+    val cameraxVersion = "1.4.2"
+    implementation("androidx.camera:camera-core:$cameraxVersion")
+    implementation("androidx.camera:camera-camera2:$cameraxVersion")
+    implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
+    implementation("androidx.camera:camera-view:$cameraxVersion")
+    implementation("com.google.zxing:core:3.5.3")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

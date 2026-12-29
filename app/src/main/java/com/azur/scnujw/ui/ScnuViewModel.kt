@@ -30,6 +30,7 @@ import com.azur.scnujw.data.local.Quiz
 import com.azur.scnujw.data.local.SecondClassGrade
 import com.azur.scnujw.data.local.Textbook
 import com.azur.scnujw.data.network.GradeDetailItem
+import com.azur.scnujw.data.network.LanPairingClient
 import com.azur.scnujw.data.network.ProxyDetector
 import com.azur.scnujw.data.notification.DeadlineReminderScheduler
 import com.azur.scnujw.data.update.AppUpdater
@@ -700,13 +701,65 @@ class ScnuViewModel(private val app: ScnuApplication) : AndroidViewModel(app) {
     }
 
     fun saveMoodleTokenManually(raw: String) {
+        saveMoodleTokenInternal(raw, successMsg = "砺儒云密钥已保存，作业已刷新")
+    }
+
+    /**
+     * 扫描电脑端局域网配对二维码后，将本机学号与砺儒云密钥经证书固定 HTTPS + HMAC 推送给电脑端。
+     */
+    fun pairDesktopWithQr(rawUri: String, onDone: (Boolean, String) -> Unit = { _, _ -> }) {
+        if (_busy.value != null) {
+            val msg = "正在执行其他操作，请稍后再试"
+            _message.value = msg
+            onDone(false, msg)
+            return
+        }
+        viewModelScope.launch {
+            _busy.value = "正在同步密钥至电脑端"
+            val result = withContext(Dispatchers.IO) {
+                val studentId = container.vault.studentId.trim()
+                    .ifBlank { (_session.value as? SessionState.LoggedIn)?.studentId.orEmpty().trim() }
+                val token = container.vault.moodleWsToken.trim()
+                    .ifBlank { _moodleToken.value.trim() }
+                if (token.length != 32) {
+                    return@withContext Result.failure<String>(
+                        IllegalStateException("手机端尚未绑定有效的砺儒云密钥，请先自动绑定")
+                    )
+                }
+                if (studentId.isBlank()) {
+                    return@withContext Result.failure<String>(
+                        IllegalStateException("未读取到当前学号，请重新登录后重试")
+                    )
+                }
+                LanPairingClient.pushToken(
+                    rawUri = rawUri,
+                    studentId = studentId,
+                    token = token
+                )
+            }
+            _busy.value = null
+            result.fold(
+                onSuccess = { okMsg ->
+                    _message.value = okMsg
+                    onDone(true, okMsg)
+                },
+                onFailure = { err ->
+                    val errMsg = err.message ?: "同步至电脑端失败，请重试"
+                    _message.value = errMsg
+                    onDone(false, errMsg)
+                }
+            )
+        }
+    }
+
+    private fun saveMoodleTokenInternal(raw: String, successMsg: String) {
         val saved = container.session.saveMoodleTokenManually(raw)
         if (saved) {
             _moodleToken.value = container.vault.moodleWsToken
             viewModelScope.launch {
                 val result = runCatching { container.moodle.refresh() }
                 _message.value = if (result.isSuccess) {
-                    "砺儒云密钥已保存，作业已刷新"
+                    successMsg
                 } else {
                     "密钥已保存，刷新失败：${result.exceptionOrNull()?.message ?: "网络异常"}"
                 }

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ScnuJw — 华南师范大学教务与砺儒云 Android 客户端</title>
-<meta name="description" content="华南师范大学纯本地原生 Android 客户端，直连教务与砺儒云，无自建后端，离线即看。">
+<title>ScnuJw — 华南师范大学教务与砺儒云双端客户端</title>
+<meta name="description" content="华南师范大学纯本地原生 Android 与 Windows 客户端，直连教务与砺儒云，无自建后端，离线即看。">
 <meta name="theme-color" content="#F5F6FA" id="meta-theme">
 <link rel="icon" href="assets/scnujw-mark.svg" type="image/svg+xml">
 <meta name="scnujw-repo" content="https://github.com/azurenigmas/ScnuJw">
@@ -45,7 +45,7 @@
   <a class="dn-brand" href="#top" aria-label="ScnuJw 首页">
     <img src="assets/scnujw-mark.svg" alt="" width="26" height="26" decoding="async">
     <span>ScnuJw</span>
-    <em class="dn-ver">Android</em>
+    <em class="dn-ver">Android · Windows</em>
   </a>
   <nav class="dn-links" aria-label="主导航">
     <a href="#orbit">场景</a>
@@ -69,12 +69,12 @@
   <div class="hero-header">
     <h1 class="hero-headline">
       <span class="hl-row"><span>课表、成绩、砺儒云，</span></span>
-      <span class="hl-row"><span>直接留在手机里。</span></span>
+      <span class="hl-row"><span>直接留在手机与电脑里。</span></span>
     </h1>
-    <p class="hero-sub">直连学校服务，无自建后端，离线即开即看。</p>
+    <p class="hero-sub">Android 与 Windows 原生客户端，直连学校服务，无自建后端，离线即开即看。</p>
     <div class="hero-actions">
       <a class="btn-solid" href="#release">
-        <span>下载 Android 安装包</span>
+        <span>下载 Android / Windows</span>
         <svg aria-hidden="true"><use href="#ic-arrow"/></svg>
       </a>
       <a class="btn-glass" data-gh="" href="https://github.com/azurenigmas/ScnuJw" target="_blank" rel="noopener">
@@ -419,7 +419,7 @@
     <div class="sm-item">
       <span class="sm-num">03</span>
       <h3>极精简</h3>
-      <p>只做学业功能，正式安装包不足 3 MB。</p>
+      <p>只做学业功能，手机端不足 4 MB，电脑安装包不足 7 MB。</p>
     </div>
     <div class="sm-item">
       <span class="sm-num">04</span>
@@ -436,14 +436,39 @@
       <div class="rm-icon-wrap">
         <img src="assets/scnujw-mark.svg" alt="ScnuJw 图标" width="68" height="68" loading="lazy" decoding="async">
       </div>
-      <span class="sec-index" id="rel-meta">Android 8.0+ · com.azur.scnujw</span>
+      <span class="sec-index" id="rel-meta">Android 8.0+ · Windows 10/11</span>
       <h2>下载或自行编译</h2>
-      <p>点击下载自动选择较快线路，应用内更新强制校验 SHA-256。</p>
-      <div class="rm-actions">
-        <a class="btn-solid" id="btn-download" href="https://github.com/azurenigmas/ScnuJw/releases/latest" rel="noopener">
-          <span id="btn-download-label">下载安装包</span>
-          <svg aria-hidden="true"><use href="#ic-arrow"/></svg>
-        </a>
+      <p>点击下载自动并发测速选择较快线路，双端支持扫码对齐砺儒云密钥。</p>
+      <div class="rm-platforms">
+        <div class="rm-plat">
+          <div class="rm-plat-head">
+            <strong>Android 客户端</strong>
+            <span id="rel-android-meta">Android 8.0+ · APK</span>
+          </div>
+          <div class="rm-actions">
+            <a class="btn-solid" id="btn-download" href="https://github.com/azurenigmas/ScnuJw/releases/latest" rel="noopener">
+              <span id="btn-download-label">下载 Android (APK)</span>
+              <svg aria-hidden="true"><use href="#ic-arrow"/></svg>
+            </a>
+          </div>
+        </div>
+        <div class="rm-plat">
+          <div class="rm-plat-head">
+            <strong>Windows 电脑端</strong>
+            <span id="rel-win-meta">Windows 10/11 x64 · 安装包 / 便携版</span>
+          </div>
+          <div class="rm-actions">
+            <a class="btn-solid" id="btn-download-win" href="https://github.com/azurenigmas/ScnuJw/releases/latest" rel="noopener">
+              <span id="btn-download-win-label">下载 Windows 安装包</span>
+              <svg aria-hidden="true"><use href="#ic-arrow"/></svg>
+            </a>
+            <a class="btn-glass" id="btn-download-win-zip" href="https://github.com/azurenigmas/ScnuJw/releases/latest" rel="noopener">
+              <span id="btn-download-win-zip-label">便携压缩包 (.zip)</span>
+            </a>
+          </div>
+        </div>
+      </div>
+      <div class="rm-sub-links">
         <a class="btn-glass" id="btn-gh-download" data-gh="/releases/latest" href="https://github.com/azurenigmas/ScnuJw/releases/latest" target="_blank" rel="noopener">
           <svg class="gh" aria-hidden="true"><use href="#ic-gh"/></svg>
           <span>GitHub Releases</span>
@@ -454,18 +479,19 @@
     <div class="rm-right">
       <div class="rm-terminal">
         <div class="rmt-bar">
-          <span>JDK 17 · Android SDK 37.2</span>
+          <span>Android (JDK 17) · Windows (Go + MyGo)</span>
           <button type="button" id="copy-cmd">复制</button>
         </div>
         <pre><code><span class="tp">$</span> <span class="tc">git</span> clone https://github.com/azurenigmas/ScnuJw.git
 <span class="tp">$</span> <span class="tc">cd</span> ScnuJw
-<span class="tp">$</span> <span class="tc">./gradlew</span> :app:assembleDebug</code></pre>
+<span class="tp">$</span> <span class="tc">./gradlew</span> :app:assembleDebug
+<span class="tp">$</span> <span class="tc">cd</span> desktop &amp;&amp; <span class="tc">go</span> tool mygo build -platform windows/amd64</code></pre>
       </div>
       <ul class="rm-chips">
         <li><b>Kotlin</b><span>Jetpack Compose</span></li>
-        <li><b>Room</b><span>本地缓存</span></li>
-        <li><b>WorkManager</b><span>后台巡检</span></li>
-        <li><b>OkHttp + Jsoup</b><span>直连解析</span></li>
+        <li><b>Go + MyGo</b><span>Windows 原生 GPU</span></li>
+        <li><b>SQLite · Room</b><span>双端离线缓存</span></li>
+        <li><b>Moodle MCP</b><span>一键接入 AI 工具</span></li>
       </ul>
     </div>
   </div>
