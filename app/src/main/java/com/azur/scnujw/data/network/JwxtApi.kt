@@ -18,6 +18,7 @@ import okhttp3.Request
 import org.jsoup.Jsoup
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.Locale
 
 /**
  * 教务业务接口（正方教务）：课表、成绩、考试、选课状态探测。
@@ -402,36 +403,15 @@ class JwxtApi(private val session: AuthSessionManager) {
 
     /**
      * 成绩字段：xnm / xqm（代码）或 xnmmc / xqmmc（名称）、kch / kcmc / kcxzmc / xf / jd / cj / khfsmc。
-     * 「通过」类课程 jd 为空串，绩点记 -1，不参与加权。
+     * - 「通过」类或「缓考 / 未出 / 免修」等未最终评定状态：教务可能返回空串或 0，绩点统一记 -1，不显示 0.00 且不参与加权；
+     * - 同一学期同一课程存在多条记录时（如正常考试记「缓考 / 45」，缓考或补考记录为最终成绩），按有效性与成绩优先级择优合并，
+     *   避免原先 `distinctBy` 只保留第一条导致缓考/补考新成绩被丢弃。
      */
-    private fun parseGrades(array: JsonArray, requested: Term): List<Grade> {
-        return array.mapNotNull { element ->
-            val item = element.objOrNull() ?: return@mapNotNull null
-            val name = clean(item.text("kcmc", "kcmcDisplay"))
-            if (name.isBlank()) return@mapNotNull null
-            val term = termOf(item, item.text("xnmmc"), item.text("xqmmc")) ?: requested
-            if (term != requested) return@mapNotNull null
-            val code = item.text("kch")
-            val score = item.text("cj", "zzcj", "bfzcj", "score", "zcj")
-            val credit = item.double("xf", "credit").let { if (it < 0) 0.0 else it }
-            val gpa = item.text("jd", "xfjd", "cjjd").toDoubleOrNull() ?: -1.0
-            Grade(
-                id = "${term.xnm}|${term.xqm}|${code.ifBlank { name }}|$name",
-                name = name,
-                code = code,
-                score = score.ifBlank { "未出" },
-                scoreValue = score.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: -1.0,
-                gpa = gpa,
-                credit = credit,
-                courseType = item.text("kcxzmc", "kcxz", "kclx"),
-                examMode = item.text("khfsmc", "ksfsmc"),
-                xnm = term.xnm,
-                xqm = term.xqm,
-                jxbId = item.text("jxb_id"),
-                xhId = item.text("xh_id")
-            )
-        }.distinctBy { it.id }
-    }
+    internal fun parseGradesJson(body: String, requested: Term): List<Grade> =
+        Companion.parseGradesJson(body, requested)
+
+    internal fun parseGrades(array: JsonArray, requested: Term): List<Grade> =
+        Companion.parseGrades(array, requested)
 
     /**
      * 考试字段：xnm / xqm 或 xnmc / xqmmc、kcmc / kssj / cdmc / cdxqmc / zwh / ksmc。
@@ -506,11 +486,95 @@ class JwxtApi(private val session: AuthSessionManager) {
         return if (DisplayTextFormatter.isExamUnreleased(text)) "" else text
     }
 
-    internal fun clean(raw: String): String = raw
-        .replace(Regex("<[^>]+>"), " ")
-        .replace("&nbsp;", " ")
-        .replace(Regex("\\s+"), " ")
-        .trim()
+    internal fun clean(raw: String): String = cleanText(raw)
+
+    companion object {
+        private val lenientJson = Json { ignoreUnknownKeys = true; isLenient = true }
+
+        internal fun parseGradesJson(body: String, requested: Term): List<Grade> {
+            val root = runCatching { lenientJson.parseToJsonElement(body) }
+                .getOrElse { error("教务响应不是有效 JSON，可能被 WAF 拦截") }
+            val array = when (root) {
+                is JsonArray -> root
+                is JsonObject -> root.array("items", "rows", "data") ?: JsonArray(emptyList())
+                else -> JsonArray(emptyList())
+            }
+            return parseGrades(array, requested)
+        }
+
+        internal fun parseGrades(array: JsonArray, requested: Term): List<Grade> {
+            data class Candidate(val grade: Grade, val examNature: String)
+
+            val merged = linkedMapOf<String, Candidate>()
+            array.forEach { element ->
+                val item = element.objOrNull() ?: return@forEach
+                val name = cleanText(item.text("kcmc", "kcmcDisplay"))
+                if (name.isBlank()) return@forEach
+                val term = resolveTerm(item, item.text("xnmmc"), item.text("xqmmc")) ?: requested
+                if (term != requested) return@forEach
+                val code = item.text("kch")
+                val score = item.text("cj", "zzcj", "bfzcj", "score", "zcj").ifBlank { "未出" }
+                val credit = item.double("xf", "credit").let { if (it < 0) 0.0 else it }
+                val rawGpa = item.text("jd", "xfjd", "cjjd").toDoubleOrNull() ?: -1.0
+                val gpa = normalizeGradeGpa(score, rawGpa)
+                val candidate = Candidate(
+                    grade = Grade(
+                        id = "${term.xnm}|${term.xqm}|${code.ifBlank { name }}|$name",
+                        name = name,
+                        code = code,
+                        score = score,
+                        scoreValue = score.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: -1.0,
+                        gpa = gpa,
+                        credit = credit,
+                        courseType = item.text("kcxzmc", "kcxz", "kclx"),
+                        examMode = item.text("khfsmc", "ksfsmc"),
+                        xnm = term.xnm,
+                        xqm = term.xqm,
+                        jxbId = item.text("jxb_id"),
+                        xhId = item.text("xh_id")
+                    ),
+                    examNature = item.text("ksxz", "ksxzmc")
+                )
+                val existing = merged[candidate.grade.id]
+                if (existing == null) {
+                    merged[candidate.grade.id] = candidate
+                } else if (isBetterGradeCandidate(candidate.grade, candidate.examNature, existing.grade, existing.examNature)) {
+                    merged[candidate.grade.id] = Candidate(
+                        grade = fillMissingGradeMeta(candidate.grade, existing.grade),
+                        examNature = candidate.examNature
+                    )
+                } else {
+                    merged[candidate.grade.id] = Candidate(
+                        grade = fillMissingGradeMeta(existing.grade, candidate.grade),
+                        examNature = existing.examNature
+                    )
+                }
+            }
+            return merged.values.map { it.grade }
+        }
+
+        private fun resolveTerm(item: JsonObject, yearName: String, semesterName: String): Term? {
+            val codeYear = item.text("xnm").takeIf { Regex("""\d{4}""").matches(it) }
+            val codeSemester = item.text("xqm").takeIf { it == "3" || it == "12" || it == "16" }
+            if (codeYear != null && codeSemester != null) return Term(codeYear, codeSemester)
+            val year = Regex("""(\d{4})""").find(yearName)?.value ?: return null
+            val name = semesterName.trim()
+            val semester = when {
+                name == "12" || name == "2" || name.contains("二") -> "12"
+                name == "3" || name == "1" || name.contains("一") -> "3"
+                name.contains("2") -> "12"
+                name.contains("1") -> "3"
+                else -> return null
+            }
+            return Term(year, semester)
+        }
+
+        private fun cleanText(raw: String): String = raw
+            .replace(Regex("<[^>]+>"), " ")
+            .replace("&nbsp;", " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+    }
 }
 
 /** 成绩详情分项：名称（平时 / 期中 / 期末…）、比例（如 30%）、成绩。不落库，按需拉取。 */
@@ -518,6 +582,96 @@ data class GradeDetailItem(
     val name: String,
     val weight: String,
     val score: String
+)
+
+/** 是否属于「未最终评定 / 缓考 / 免修」等不计入绩点的占位状态（不含缺考/旷考/不及格等真实零绩点）。 */
+fun isPendingGradeScore(score: String): Boolean {
+    val s = score.trim()
+    if (s.isEmpty() || s == "未出" || s == "—" || s == "-") return true
+    return s.contains("缓考") ||
+        s.contains("暂缓") ||
+        s.contains("待定") ||
+        s.contains("未录") ||
+        s.contains("免修") ||
+        s.contains("免听") ||
+        s.contains("免考")
+}
+
+internal fun normalizeGradeGpa(score: String, rawGpa: Double): Double =
+    if (isPendingGradeScore(score) && rawGpa <= 0.0) -1.0 else rawGpa
+
+/** 有效绩点：对历史缓存中残留的「缓考 + 0.00」同样按 -1 处理，避免误显示 GPA 0.00 或拉低加权绩点。 */
+fun Grade.effectiveGpa(): Double = normalizeGradeGpa(score, gpa)
+
+fun calculateWeightedGpaOrNull(grades: List<Grade>): Double? {
+    val valid = grades.filter { it.effectiveGpa() >= 0 && it.credit > 0 }
+    if (valid.isEmpty()) return null
+    return valid.sumOf { it.effectiveGpa() * it.credit } / valid.sumOf { it.credit }
+}
+
+fun calculateWeightedGpa(grades: List<Grade>): Double = calculateWeightedGpaOrNull(grades) ?: 0.0
+
+private fun gradeTextRank(raw: String): Int {
+    val s = raw.trim()
+    val upper = s.uppercase(Locale.ROOT)
+    return when {
+        s.isEmpty() || isPendingGradeScore(s) -> -1
+        s.contains("不及格") || s.contains("不合格") || s.contains("不通过") || s.contains("未通过") ||
+            s.contains("缺考") || s.contains("旷考") || s.contains("违纪") || s.contains("作弊") ||
+            s.contains("取消") || upper == "F" || upper == "NP" -> 0
+        s.contains("优秀") || s == "优" || upper == "A+" || upper == "A" || upper == "A-" -> 5
+        s.contains("良好") || s == "良" || upper == "B+" || upper == "B" || upper == "B-" -> 4
+        s.contains("中等") || s == "中" || upper == "C+" || upper == "C" || upper == "C-" -> 3
+        s.contains("及格") || s.contains("合格") || s.contains("通过") || upper == "D+" || upper == "D" || upper == "P" -> 2
+        else -> 1
+    }
+}
+
+private fun isPassingGrade(grade: Grade): Boolean =
+    grade.gpa > 0.0 || grade.scoreValue >= 60.0 || gradeTextRank(grade.score) >= 2
+
+private fun isRetakeOrDeferredNature(ksxz: String): Boolean {
+    val s = ksxz.trim()
+    return s.contains("缓考") || s.contains("补考") || s.contains("重修") || s.contains("清考")
+}
+
+private fun isBetterGradeCandidate(
+    candidate: Grade,
+    candidateNature: String,
+    current: Grade,
+    currentNature: String
+): Boolean {
+    val candPending = isPendingGradeScore(candidate.score)
+    val currPending = isPendingGradeScore(current.score)
+    if (candPending != currPending) return !candPending
+
+    val candPassing = isPassingGrade(candidate)
+    val currPassing = isPassingGrade(current)
+    if (candPassing != currPassing) return candPassing
+
+    if (candidate.gpa >= 0.0 && current.gpa >= 0.0 && candidate.gpa != current.gpa) {
+        return candidate.gpa > current.gpa
+    }
+    if (candidate.scoreValue != current.scoreValue) {
+        return candidate.scoreValue > current.scoreValue
+    }
+    val candRank = gradeTextRank(candidate.score)
+    val currRank = gradeTextRank(current.score)
+    if (candRank != currRank) return candRank > currRank
+
+    val candFollowUp = isRetakeOrDeferredNature(candidateNature)
+    val currFollowUp = isRetakeOrDeferredNature(currentNature)
+    if (candFollowUp != currFollowUp) return candFollowUp
+
+    return false
+}
+
+private fun fillMissingGradeMeta(primary: Grade, fallback: Grade): Grade = primary.copy(
+    credit = if (primary.credit > 0.0) primary.credit else fallback.credit,
+    courseType = primary.courseType.ifBlank { fallback.courseType },
+    examMode = primary.examMode.ifBlank { fallback.examMode },
+    jxbId = primary.jxbId.ifBlank { fallback.jxbId },
+    xhId = primary.xhId.ifBlank { fallback.xhId }
 )
 
 /** 课表 PDF 的显示字段开关（xskbcx.js 里 requestMap["xszd.*"] 的全部键）。 */

@@ -292,25 +292,31 @@ func TestSecondaryTrayPopupView(t *testing.T) {
 	st := NewState()
 	st.TodayWeek.Set(1)
 	st.CurrentWeek.Set(5)
+	st.LastSyncText.Set("14:30")
 	now := time.Now()
 	st.Assignments.Set([]domain.Assignment{
 		{ID: "a1", Name: "实验报告三", DueDate: now.Add(5 * time.Hour).UnixMilli(), Submitted: false},
 	})
-	var synced, opened bool
-	st.Actions.OnSyncAll = func() { synced = true }
-	st.Actions.OnShowMainWindow = func() { opened = true }
+	var synced, opened int
+	var navigated domain.Route
+	st.Actions.OnSyncAll = func() { synced++ }
+	st.Actions.OnShowMainWindow = func() { opened++ }
+	st.Actions.OnNavigate = func(r domain.Route) { navigated = r }
 
 	tt := ui.NewTester(func() {
-		theme.ApplyTheme(domain.ThemeLight)
+		theme.ApplyTheme(domain.ThemeDark)
 		TrayPopupView(st)
-	}, 340, 220)
+	}, 312, 220)
 	t.Cleanup(tt.Close)
+	tt.SetVibrancy(true)
 
-	if !tt.HasText("实验报告三") {
-		t.Fatalf("expected urgent assignment in tray popup: %q", tt.Texts())
+	if !tt.HasText("实验报告三") || !tt.HasText("同步于 14:30") {
+		t.Fatalf("expected urgent assignment and sync time in tray popup: %q", tt.Texts())
 	}
-	if tt.HasText("免打扰") {
-		t.Fatalf("removed DND control must not appear in tray popup: %q", tt.Texts())
+	for _, removed := range []string{"免打扰", "切换窗口形态"} {
+		if tt.HasText(removed) {
+			t.Fatalf("removed control %q must not appear in tray popup: %q", removed, tt.Texts())
+		}
 	}
 	if err := tt.Click("立即同步"); err != nil {
 		t.Fatalf("click 立即同步: %v", err)
@@ -318,8 +324,11 @@ func TestSecondaryTrayPopupView(t *testing.T) {
 	if err := tt.Click("打开主窗口"); err != nil {
 		t.Fatalf("click 打开主窗口: %v", err)
 	}
-	if !synced || !opened {
-		t.Fatalf("tray actions synced=%v opened=%v", synced, opened)
+	if err := tt.Click("查看课表"); err != nil {
+		t.Fatalf("click 查看课表: %v", err)
+	}
+	if synced != 1 || opened != 2 || navigated != domain.RouteTimetable {
+		t.Fatalf("tray actions synced=%d opened=%d navigated=%q", synced, opened, navigated)
 	}
 	if u := tt.Untracked(); len(u) > 0 {
 		t.Fatalf("untracked reads: %v", u)

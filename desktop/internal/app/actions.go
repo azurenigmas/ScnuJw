@@ -40,8 +40,10 @@ func (a *App) buildActions() pages.Actions {
 		OnResetMoodleTokenExplicit: a.resetMoodleTokenExplicitAsync,
 		OnSetMoodleTokenMode:       a.setMoodleTokenMode,
 
-		OnDownloadMoodleFile: a.downloadMoodleFileAsync,
-		OnSelectTerm:         a.selectTermAsync,
+		OnDownloadMoodleFile:   a.downloadMoodleFileAsync,
+		OnSelectTimetableTerm:  a.selectTimetableTermAsync,
+		OnRefreshTimetableTerm: a.forceRefreshTimetableTermAsync,
+		OnSelectTerm:           a.selectTermAsync,
 		OnForceRefreshTerm:   a.forceRefreshTermAsync,
 		OnLoadGradeDetail:    a.loadGradeDetailAsync,
 
@@ -139,8 +141,24 @@ func (a *App) resetSessionGuards() {
 	a.guardMu.Lock()
 	a.loadedTextbookTerms = make(map[string]bool)
 	a.loadedHistTerms = make(map[string]bool)
+	a.loadedTimetableTerms = make(map[string]bool)
 	a.certLoaded = false
 	a.evalLoaded = false
+	a.guardMu.Unlock()
+}
+
+func (a *App) isTimetableTermLoaded(key string) bool {
+	a.guardMu.Lock()
+	defer a.guardMu.Unlock()
+	return a.loadedTimetableTerms[key]
+}
+
+func (a *App) markTimetableTermLoaded(key string) {
+	a.guardMu.Lock()
+	if a.loadedTimetableTerms == nil {
+		a.loadedTimetableTerms = make(map[string]bool)
+	}
+	a.loadedTimetableTerms[key] = true
 	a.guardMu.Unlock()
 }
 
@@ -286,6 +304,16 @@ func resetStateOnLogout(st *pages.State) {
 	st.InspectorOpen.Set(false)
 
 	st.Courses.Set(nil)
+	if st.TimetableCourses != nil {
+		st.TimetableCourses.Set(nil)
+	}
+	if st.TimetableLoading != nil {
+		st.TimetableLoading.Set(false)
+	}
+	if st.TimetableError != nil {
+		st.TimetableError.Set("")
+	}
+	st.TimetableTerm.Set(jwxt.CurrentTerm(time.Now()))
 	st.SelectedCourse.Set(nil)
 
 	st.MoodleCourses.Set(nil)
@@ -365,6 +393,15 @@ func (a *App) syncAllAsync() {
 					_ = a.store.ReplaceExams(ctx, sel.XNM, sel.XQM, exams)
 				}
 				a.markHistTermLoaded(jwxt.TermKey(sel))
+			}
+			ttTerm := a.state.TimetableTerm.Peek()
+			if ttTerm.XNM != "" && ttTerm.XQM != "" && ttTerm != cur && !outcome.AuthRequiresUserAction {
+				if courses, err := a.jwxtAPI.FetchTimetable(ctx, ttTerm.XNM, ttTerm.XQM); err == nil {
+					if len(courses) > 0 {
+						_ = a.store.ReplaceCourses(ctx, ttTerm.XNM, ttTerm.XQM, courses)
+					}
+					a.markTimetableTermLoaded(jwxt.TermKey(ttTerm))
+				}
 			}
 			a.handleSyncOutcome(outcome, true)
 		}()
@@ -824,6 +861,104 @@ func (a *App) resetMoodleTokenExplicitAsync() {
 		})
 		a.refreshPluginAsync(moodlemcp.PluginID)
 		a.syncMoodleAsync()
+	}()
+}
+
+// ---------------------------------------------------------------- Timetable Term Switching
+
+func (a *App) selectTimetableTermAsync(term domain.Term) {
+	a.loadTimetableTermAsync(term, false)
+}
+
+func (a *App) forceRefreshTimetableTermAsync(term domain.Term) {
+	a.loadTimetableTermAsync(term, true)
+}
+
+func (a *App) loadTimetableTermAsync(term domain.Term, force bool) {
+	if term.XNM == "" || term.XQM == "" {
+		return
+	}
+	curTerm := jwxt.CurrentTerm(time.Now())
+	a.state.TimetableTerm.Set(term)
+	if a.state.TimetableError != nil {
+		a.state.TimetableError.Set("")
+	}
+	if term == curTerm {
+		a.state.CurrentWeek.Set(a.todayWeek())
+	} else {
+		a.state.CurrentWeek.Set(1)
+	}
+
+	go func() {
+		ctx, cancel := context.WithTimeout(a.ctx, 45*time.Second)
+		defer cancel()
+
+		cached, _ := a.store.ListCourses(ctx, term.XNM, term.XQM)
+		termKey := jwxt.TermKey(term)
+		isCurrent := term == curTerm
+		skipNetwork := !force && ((isCurrent && len(cached) > 0) || (!isCurrent && a.isTimetableTermLoaded(termKey)))
+
+		a.runUI(func() {
+			if a.state.TimetableTerm.Peek() != term {
+				return
+			}
+			if isCurrent {
+				a.state.Courses.Set(cached)
+			} else if a.state.TimetableCourses != nil {
+				a.state.TimetableCourses.Set(cached)
+			}
+			if a.state.TimetableLoading != nil {
+				a.state.TimetableLoading.Set(!skipNetwork)
+			}
+		})
+		if skipNetwork {
+			return
+		}
+
+		_ = a.session.EnsureJwxtSessionAlive(ctx)
+		fresh, err := a.jwxtAPI.FetchTimetable(ctx, term.XNM, term.XQM)
+		if err == nil {
+			if len(fresh) > 0 || len(cached) == 0 {
+				_ = a.store.ReplaceCourses(ctx, term.XNM, term.XQM, fresh)
+			} else {
+				fresh = cached
+			}
+			a.markTimetableTermLoaded(termKey)
+		}
+
+		a.runUI(func() {
+			if a.state.TimetableTerm.Peek() != term {
+				return
+			}
+			if a.state.TimetableLoading != nil {
+				a.state.TimetableLoading.Set(false)
+			}
+			if err != nil {
+				msg := FriendlyError(err)
+				if a.state.TimetableError != nil {
+					a.state.TimetableError.Set(msg)
+				}
+				if force || len(cached) == 0 {
+					a.toast(jwxt.TermShortLabel(term) + " 课表查询失败：" + msg)
+				}
+				return
+			}
+			if a.state.TimetableError != nil {
+				a.state.TimetableError.Set("")
+			}
+			if isCurrent {
+				a.state.Courses.Set(fresh)
+			} else if a.state.TimetableCourses != nil {
+				a.state.TimetableCourses.Set(fresh)
+			}
+			if force {
+				if len(fresh) > 0 {
+					a.toast(jwxt.TermShortLabel(term) + " 课表已更新")
+				} else {
+					a.toast(jwxt.TermShortLabel(term) + " 暂无课表")
+				}
+			}
+		})
 	}()
 }
 

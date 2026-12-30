@@ -115,6 +115,12 @@ class SettingsStore(
         }
     }
 
+    /** 查询指定学期的开学首周（已校准值或默认推算），不改变当前学期状态。 */
+    fun semesterStartFor(term: Term): Pair<Long, Boolean> {
+        val loaded = load(term)
+        return loaded.semesterStartEpochDay to loaded.semesterStartCustom
+    }
+
     /** 直接设定开学首周周一（非周一自动对齐到所在周周一）。 */
     fun setSemesterStart(epochDay: Long, term: Term = SemesterMath.currentTerm()) {
         val monday = SemesterMath.mondayOf(LocalDate.ofEpochDay(epochDay)).toEpochDay()

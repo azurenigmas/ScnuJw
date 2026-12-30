@@ -131,6 +131,14 @@ class ScnuViewModel(private val app: ScnuApplication) : AndroidViewModel(app) {
     private val _selectedTerm = MutableStateFlow(currentTerm)
     val selectedTerm: StateFlow<Term> = _selectedTerm.asStateFlow()
 
+    private val _timetableTerm = MutableStateFlow(currentTerm)
+    val timetableTerm: StateFlow<Term> = _timetableTerm.asStateFlow()
+
+    private val _timetableLoading = MutableStateFlow(false)
+    val timetableLoading: StateFlow<Boolean> = _timetableLoading.asStateFlow()
+
+    private val loadedTimetableTerms = mutableSetOf<Term>()
+
     private val _deepLink = MutableStateFlow<DeepLinkTarget?>(null)
     val deepLink: StateFlow<DeepLinkTarget?> = _deepLink.asStateFlow()
 
@@ -270,7 +278,7 @@ class ScnuViewModel(private val app: ScnuApplication) : AndroidViewModel(app) {
         }.ifEmpty { listOf(SemesterMath.currentTerm(today)) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, listOf(currentTerm))
 
-    val termCourses: StateFlow<List<Course>> = combine(courses, currentTermFlow) { list, term ->
+    val termCourses: StateFlow<List<Course>> = combine(courses, _timetableTerm) { list, term ->
         list.filter { it.xnm == term.xnm && it.xqm == term.xqm }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -375,6 +383,7 @@ class ScnuViewModel(private val app: ScnuApplication) : AndroidViewModel(app) {
             if (newTerm != prevTerm) {
                 container.settings.refreshForTerm(newTerm)
                 if (_selectedTerm.value == prevTerm) _selectedTerm.value = newTerm
+                if (_timetableTerm.value == prevTerm) _timetableTerm.value = newTerm
             }
         }
     }
@@ -494,6 +503,7 @@ class ScnuViewModel(private val app: ScnuApplication) : AndroidViewModel(app) {
                 }
             }
             if (_selectedTerm.value != currentTerm) loadTerm(_selectedTerm.value)
+            if (_timetableTerm.value != currentTerm) refreshTimetableTerm(_timetableTerm.value, force = true, silent = true)
             afterSync(result)
             onFinished?.invoke(result != null && result.failures.isEmpty())
         }
@@ -618,10 +628,54 @@ class ScnuViewModel(private val app: ScnuApplication) : AndroidViewModel(app) {
         }
     }
 
+    fun semesterStartFor(term: Term): Pair<Long, Boolean> = container.settings.semesterStartFor(term)
+
+    fun selectTimetableTerm(term: Term) {
+        if (term == _timetableTerm.value) return
+        _timetableTerm.value = term
+        refreshTimetableTerm(term = term, force = false, silent = true)
+    }
+
+    fun refreshTimetableTerm(
+        term: Term = _timetableTerm.value,
+        force: Boolean = true,
+        silent: Boolean = false
+    ) {
+        if (!force && term in loadedTimetableTerms) return
+        viewModelScope.launch {
+            _timetableLoading.value = true
+            val result = runCatching { container.academic.refreshTimetable(term) }
+            if (term == _timetableTerm.value) _timetableLoading.value = false
+            if (_session.value !is SessionState.LoggedIn) return@launch
+            result.fold(
+                onSuccess = { count ->
+                    loadedTimetableTerms += term
+                    if (term == currentTerm) afterSync(null)
+                    if (!silent) {
+                        _message.value = if (count > 0) "${term.shortLabel} 课表已更新" else "${term.shortLabel} 暂无课表"
+                    }
+                },
+                onFailure = { err ->
+                    val reason = err.message ?: "网络异常"
+                    if (!silent || term == _timetableTerm.value) {
+                        _message.value = "${term.shortLabel} 课表查询失败：$reason"
+                    }
+                    maybeShowProxyWarning(reason) { refreshTimetableTerm(term = term, force = true, silent = false) }
+                }
+            )
+        }
+    }
+
     fun exportTimetable(uri: Uri) {
+        val term = _timetableTerm.value
+        val startEpochDay = if (term == currentTerm) {
+            settings.value.semesterStartEpochDay
+        } else {
+            container.settings.semesterStartFor(term).first
+        }
         viewModelScope.launch {
             val result = runCatching {
-                val ics = IcsExporter.export(termCourses.value, currentTerm, settings.value.semesterStartEpochDay)
+                val ics = IcsExporter.export(termCourses.value, term, startEpochDay)
                 withContext(Dispatchers.IO) {
                     app.contentResolver.openOutputStream(uri, "wt")?.use { it.write(ics.text.toByteArray(Charsets.UTF_8)) }
                         ?: error("无法写入所选位置")
@@ -635,13 +689,14 @@ class ScnuViewModel(private val app: ScnuApplication) : AndroidViewModel(app) {
         }
     }
 
-    fun icsFileName(): String = IcsExporter.fileName(currentTerm)
+    fun icsFileName(): String = IcsExporter.fileName(_timetableTerm.value)
 
     fun exportTimetablePdf(uri: Uri) {
+        val term = _timetableTerm.value
         viewModelScope.launch {
             _message.value = "正在生成课表 PDF"
             val result = runCatching {
-                val bytes = container.academic.fetchSchedulePdf(currentTerm)
+                val bytes = container.academic.fetchSchedulePdf(term)
                 withContext(Dispatchers.IO) {
                     app.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
                         ?: error("无法写入所选位置")
@@ -654,7 +709,7 @@ class ScnuViewModel(private val app: ScnuApplication) : AndroidViewModel(app) {
         }
     }
 
-    fun pdfFileName(): String = "课表-${currentTerm.shortLabel}.pdf"
+    fun pdfFileName(): String = "课表-${_timetableTerm.value.shortLabel}.pdf"
 
     private val _gradeDetails = MutableStateFlow<Map<String, List<GradeDetailItem>>>(emptyMap())
     val gradeDetails: StateFlow<Map<String, List<GradeDetailItem>>> = _gradeDetails.asStateFlow()
@@ -948,6 +1003,9 @@ class ScnuViewModel(private val app: ScnuApplication) : AndroidViewModel(app) {
         _moodleToken.value = ""
         _studentName.value = ""
         _selectedTerm.value = currentTerm
+        _timetableTerm.value = currentTerm
+        _timetableLoading.value = false
+        loadedTimetableTerms.clear()
         termFailures.value = emptyMap()
         syncFailures.value = emptyMap()
         academicFailure.value = null

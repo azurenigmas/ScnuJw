@@ -6,34 +6,86 @@ import (
 
 	"github.com/azurenigmas/scnujw/desktop/internal/core/jwxt"
 	"github.com/azurenigmas/scnujw/desktop/internal/domain"
+	"github.com/azurenigmas/scnujw/desktop/internal/motion"
 	"github.com/azurenigmas/scnujw/desktop/internal/theme"
 	"github.com/azurenigmas/scnujw/desktop/internal/ui/icons"
 	"github.com/azurenigmas/scnujw/desktop/internal/ui/widgets"
-	"github.com/egoist/mygo/plugins/glass"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-// TrayPopupView renders the 320 DIP minimal glass popup opened from the system tray.
+// TrayPopupView renders the compact native system-tray flyout (312 DIP wide,
+// FitContent auto-height). When the host flyout provides Windows 11 Acrylic /
+// macOS vibrancy, the window root stays transparent so the system backdrop and
+// native rounded frame fill edge-to-edge without any opaque backing box.
 func TrayPopupView(st *State) {
 	if st == nil {
 		return
 	}
 
-	root := ui.Column().
-		Style(
-			s.Width(320),
-			s.Padding(14),
-			s.Gap(10),
-			s.Radius(theme.RadiusLG),
-			s.BorderWidth(1),
-			s.BorderColor(theme.C.Hairline),
-		).
-		Material(glass.Glass{})
+	c := ui.Current()
+	vibrant := c.Vibrancy()
+	c.Root().Style(s.Dynamic(func() s.Attr {
+		if vibrant.Get() {
+			return s.Background(s.Transparent)
+		}
+		return s.Background(theme.C.CardSurface)
+	}))
 
-	root.Children(func() {
-		// Next class block using TodayWeek (never affected by browsed CurrentWeek).
+	openRoute := func(route domain.Route) {
+		if st.Actions.OnNavigate != nil {
+			st.Actions.OnNavigate(route)
+		}
+		if st.Actions.OnShowMainWindow != nil {
+			st.Actions.OnShowMainWindow()
+		}
+	}
+
+	cardStyle := s.Of(
+		s.Width(s.Fill),
+		s.Padding(10, 12),
+		s.Radius(theme.RadiusMD),
+		s.Background(theme.C.GlassControl),
+		s.BorderWidth(1),
+		s.BorderColor(theme.C.HairlineSoft),
+		s.Cursor(s.CursorPointer),
+		s.Hover(s.Background(theme.C.GlassSelected)),
+		ui.Animate(motion.CardHover()),
+	)
+
+	ui.Column().Style(
+		s.Width(312),
+		s.Padding(12),
+		s.Gap(8),
+	).Children(func() {
+		// Compact status header: brand + live sync timestamp.
+		ui.Row().Style(
+			s.Width(s.Fill),
+			s.Align(s.Center),
+			s.Justify(s.SpaceBetween),
+			s.Padding(0, 2, 2, 2),
+		).Children(func() {
+			ui.Text("ScnuJw").Style(
+				s.FontSize(12.5),
+				s.FontWeight(s.Semibold),
+				s.TextColor(theme.C.TextPrimary),
+			)
+			widgets.NumericText(func() string {
+				if st.Syncing.Get() {
+					return "正在同步…"
+				}
+				if ts := st.LastSyncText.Get(); ts != "" {
+					return "同步于 " + ts
+				}
+				return "后台运行中"
+			}, s.FontSize(11.5), s.TextColor(theme.C.TextTertiary))
+		})
+
+		// Card 1: Next class today (uses TodayWeek, never affected by browsed CurrentWeek).
 		ui.Dynamic(func() {
+			if st.TrayTick != nil {
+				_ = st.TrayTick.Get()
+			}
 			now := time.Now()
 			todayW := st.TodayWeek.Get()
 			if todayW <= 0 {
@@ -42,81 +94,105 @@ func TrayPopupView(st *State) {
 			}
 			next := findNextClass(st.Courses.Get(), todayW, now)
 			if next == nil {
-				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Padding(4, 2)).Children(func() {
-					ui.Icon(icons.Line("calendar-days")).Style(s.Size(16), s.TextColor(theme.C.TextTertiary))
-					ui.Text("今日已无后续课程").Style(s.FontSize(13), s.TextColor(theme.C.TextSecondary))
-				})
+				ui.Row().
+					Role(ui.RoleButton).
+					Focusable().
+					Label("查看课表").
+					Style(cardStyle, s.Align(s.Center), s.Gap(8)).
+					OnClick(func() { openRoute(domain.RouteTimetable) }).
+					Children(func() {
+						ui.Icon(icons.Line("calendar-days")).Style(s.Size(15), s.TextColor(theme.C.TextTertiary), s.Shrink(0))
+						ui.Text("今日已无后续课程").Style(
+							s.FontSize(13),
+							s.TextColor(theme.C.TextSecondary),
+							s.Grow(1),
+							s.MinWidth(0),
+						)
+						ui.Icon(icons.Line("chevron-right")).Style(s.Size(13), s.TextColor(theme.C.TextTertiary), s.Shrink(0))
+					})
 				return
 			}
-			ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
-				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
-					ui.Text(jwxt.CleanCourseName(next.course.Name)).Style(
-						s.FontSize(14),
-						s.FontWeight(s.Semibold),
-						s.TextColor(theme.C.TextPrimary),
-						s.Grow(1),
-						s.MinWidth(0),
-						s.SingleLine(true),
-						s.Ellipsis("…"),
-					)
-					widgets.NumericTextStatic(next.startHM, s.FontSize(12.5), s.FontWeight(s.Medium), s.TextColor(theme.C.TextPrimary))
-				})
-				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(10)).Children(func() {
-					if next.course.Room != "" {
-						ui.Row().Style(s.Align(s.Center), s.Gap(4), s.Grow(1), s.MinWidth(0)).Children(func() {
-							ui.Icon(icons.Line("map-pin")).Style(s.Size(13), s.TextColor(theme.C.TextTertiary))
-							ui.Text(next.course.Room).Style(s.FontSize(12), s.TextColor(theme.C.TextSecondary), s.SingleLine(true), s.Ellipsis("…"))
+			courseCopy := next.course
+			ui.Column().
+				Role(ui.RoleButton).
+				Focusable().
+				Label(jwxt.CleanCourseName(next.course.Name)).
+				Style(cardStyle, s.Gap(5)).
+				OnClick(func() {
+					st.SelectedCourse.Set(&courseCopy)
+					openRoute(domain.RouteTimetable)
+				}).
+				Children(func() {
+					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+						ui.Icon(icons.Line("calendar-days")).Style(s.Size(14), s.TextColor(theme.C.TextSecondary), s.Shrink(0))
+						ui.Text(jwxt.CleanCourseName(next.course.Name)).Style(
+							s.FontSize(13.5),
+							s.FontWeight(s.Semibold),
+							s.TextColor(theme.C.TextPrimary),
+							s.Grow(1),
+							s.MinWidth(0),
+							s.SingleLine(true),
+							s.Ellipsis("…"),
+						)
+						widgets.NumericTextStatic(next.startHM, s.FontSize(12.5), s.FontWeight(s.Medium), s.TextColor(theme.C.TextPrimary), s.Shrink(0))
+					})
+					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(10)).Children(func() {
+						if next.course.Room != "" {
+							ui.Row().Style(s.Align(s.Center), s.Gap(4), s.Grow(1), s.MinWidth(0)).Children(func() {
+								ui.Icon(icons.Line("map-pin")).Style(s.Size(12.5), s.TextColor(theme.C.TextTertiary), s.Shrink(0))
+								ui.Text(next.course.Room).Style(s.FontSize(12), s.TextColor(theme.C.TextSecondary), s.SingleLine(true), s.Ellipsis("…"))
+							})
+						} else {
+							ui.Spacer()
+						}
+						ui.Row().Style(s.Align(s.Center), s.Gap(4), s.Shrink(0)).Children(func() {
+							ui.Icon(icons.Line("timer")).Style(s.Size(12.5), s.TextColor(theme.C.TextTertiary))
+							widgets.NumericTextStatic(formatTrayMinutes(next.minutesLeft), s.FontSize(12), s.TextColor(theme.C.TextSecondary))
 						})
-					} else {
-						ui.Spacer()
-					}
-					ui.Row().Style(s.Align(s.Center), s.Gap(4)).Children(func() {
-						ui.Icon(icons.Line("timer")).Style(s.Size(13), s.TextColor(theme.C.TextTertiary))
-						widgets.NumericTextStatic(formatTrayMinutes(next.minutesLeft), s.FontSize(12), s.TextColor(theme.C.TextSecondary))
 					})
 				})
-			})
 		})
 
-		ui.Divider()
-
-		// Most urgent unsubmitted DDL block.
+		// Card 2: Most urgent unsubmitted assignment DDL.
 		ui.Dynamic(func() {
+			if st.TrayTick != nil {
+				_ = st.TrayTick.Get()
+			}
 			now := time.Now()
 			ddl := findUrgentAssignment(st.Assignments.Get(), now)
 			if ddl == nil {
-				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Padding(2, 2)).Children(func() {
-					ui.Icon(icons.Line("circle-check")).Style(s.Size(15), s.TextColor(theme.C.Success))
-					ui.Text("暂无待交作业").Style(s.FontSize(12.5), s.TextColor(theme.C.TextSecondary))
-				})
+				ui.Row().
+					Role(ui.RoleButton).
+					Focusable().
+					Label("查看作业").
+					Style(cardStyle, s.Align(s.Center), s.Gap(8)).
+					OnClick(func() { openRoute(domain.RouteMoodle) }).
+					Children(func() {
+						ui.Icon(icons.Line("circle-check")).Style(s.Size(15), s.TextColor(theme.C.Success), s.Shrink(0))
+						ui.Text("暂无待交作业").Style(
+							s.FontSize(13),
+							s.TextColor(theme.C.TextSecondary),
+							s.Grow(1),
+							s.MinWidth(0),
+						)
+						ui.Icon(icons.Line("chevron-right")).Style(s.Size(13), s.TextColor(theme.C.TextTertiary), s.Shrink(0))
+					})
 				return
 			}
+			assignCopy := ddl.assign
 			ui.Row().
 				Role(ui.RoleButton).
 				Focusable().
 				Label(ddl.assign.Name).
-				Style(
-					s.Width(s.Fill),
-					s.Align(s.Center),
-					s.Gap(8),
-					s.Padding(4, 2),
-					s.Radius(theme.RadiusSM),
-					s.Cursor(s.CursorPointer),
-					s.Hover(s.Background(theme.C.GlassControl)),
-				).
+				Style(cardStyle, s.Align(s.Center), s.Gap(8)).
 				OnClick(func() {
-					st.SelectedAssignment.Set(&ddl.assign)
-					if st.Actions.OnNavigate != nil {
-						st.Actions.OnNavigate(domain.RouteMoodle)
-					}
-					if st.Actions.OnShowMainWindow != nil {
-						st.Actions.OnShowMainWindow()
-					}
+					st.SelectedAssignment.Set(&assignCopy)
+					openRoute(domain.RouteMoodle)
 				}).
 				Children(func() {
-					ui.Icon(icons.Line("flame")).Style(s.Size(15), s.TextColor(theme.C.UrgentAccent))
+					ui.Icon(icons.Line("flame")).Style(s.Size(15), s.TextColor(theme.C.UrgentAccent), s.Shrink(0))
 					ui.Text(ddl.assign.Name).Style(
-						s.FontSize(12.5),
+						s.FontSize(13),
 						s.FontWeight(s.Medium),
 						s.TextColor(theme.C.TextPrimary),
 						s.Grow(1),
@@ -124,44 +200,39 @@ func TrayPopupView(st *State) {
 						s.SingleLine(true),
 						s.Ellipsis("…"),
 					)
-					widgets.NumericTextStatic(formatTrayDuration(ddl.remaining), s.FontSize(12), s.TextColor(theme.C.UrgentAccent))
+					widgets.NumericTextStatic(formatTrayDuration(ddl.remaining), s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(theme.C.UrgentAccent), s.Shrink(0))
+					ui.Icon(icons.Line("chevron-right")).Style(s.Size(13), s.TextColor(theme.C.TextTertiary), s.Shrink(0))
 				})
 		})
 
-		ui.Divider()
-
-		// Clean 3-action bottom bar: 立即同步, 切换窗口形态, 打开主窗口.
-		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceAround), s.Gap(8)).Children(func() {
-			widgets.IconButtonWith(widgets.IconButtonOptions{
-				Icon:     "rotate-cw",
-				Tooltip:  "立即同步",
-				Label:    "立即同步",
-				Variant:  widgets.VariantGhost,
-				Size:     widgets.SizeSM,
-				Spinning: st.Syncing.Get,
+		// Clear 2-action footer: Secondary in-place sync + Primary open main window.
+		// Window layout mode (standard / vertical) belongs inside the main window's top bar,
+		// avoiding the broken/redundant middle toggle button in the tray flyout.
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Padding(2, 0, 0, 0)).Children(func() {
+			widgets.Button("立即同步", widgets.ButtonOptions{
+				Variant: widgets.VariantSecondary,
+				Size:    widgets.SizeSM,
+				Icon:    "rotate-cw",
+				Label:   "立即同步",
+				Loading: st.Syncing.Get,
 			}, func() {
 				if st.Actions.OnSyncAll != nil {
 					st.Actions.OnSyncAll()
 				}
 			})
 
-			ui.Dynamic(func() {
-				isVertical := st.Settings.Get().WindowMode == domain.WindowVertical
-				ico := "layout-sidebar"
-				if isVertical {
-					ico = "monitor"
-				}
-				widgets.IconButton(ico, "切换窗口形态", func() {
-					if st.Actions.OnToggleWindowMode != nil {
-						st.Actions.OnToggleWindowMode()
+			ui.Box().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+				widgets.Button("打开主窗口", widgets.ButtonOptions{
+					Variant:   widgets.VariantPrimary,
+					Size:      widgets.SizeSM,
+					Icon:      "external-link",
+					Label:     "打开主窗口",
+					FullWidth: true,
+				}, func() {
+					if st.Actions.OnShowMainWindow != nil {
+						st.Actions.OnShowMainWindow()
 					}
 				})
-			})
-
-			widgets.IconButton("external-link", "打开主窗口", func() {
-				if st.Actions.OnShowMainWindow != nil {
-					st.Actions.OnShowMainWindow()
-				}
 			})
 		})
 	})

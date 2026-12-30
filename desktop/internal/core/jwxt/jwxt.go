@@ -546,8 +546,12 @@ func parseGradesJSON(body string, requested domain.Term) ([]domain.Grade, error)
 		return nil, errors.New("教务响应不是有效 JSON")
 	}
 	arr := extractArray(root)
-	seen := make(map[string]struct{})
-	out := make([]domain.Grade, 0, len(arr))
+	type gradeCandidate struct {
+		grade      domain.Grade
+		examNature string
+	}
+	indexByID := make(map[string]int)
+	candidates := make([]gradeCandidate, 0, len(arr))
 	for _, el := range arr {
 		item := asObj(el)
 		if item == nil {
@@ -577,33 +581,188 @@ func parseGradesJSON(body string, requested domain.Term) ([]domain.Grade, error)
 		if !hasGPA {
 			gpa = -1
 		}
+		gpa = normalizeGradeGPA(score, gpa)
 		scoreVal := extractNumericScore(score)
 		idKey := code
 		if idKey == "" {
 			idKey = name
 		}
 		id := fmt.Sprintf("%s|%s|%s|%s", term.XNM, term.XQM, idKey, name)
-		if _, dup := seen[id]; dup {
-			continue
+		cand := gradeCandidate{
+			grade: domain.Grade{
+				ID:         id,
+				Name:       name,
+				Code:       code,
+				Score:      score,
+				ScoreValue: scoreVal,
+				GPA:        gpa,
+				Credit:     credit,
+				CourseType: jText(item, "kcxzmc", "kcxz", "kclx"),
+				ExamMode:   jText(item, "khfsmc", "ksfsmc"),
+				XNM:        term.XNM,
+				XQM:        term.XQM,
+				JxbID:      jText(item, "jxb_id"),
+				XhID:       jText(item, "xh_id"),
+			},
+			examNature: jText(item, "ksxz", "ksxzmc"),
 		}
-		seen[id] = struct{}{}
-		out = append(out, domain.Grade{
-			ID:         id,
-			Name:       name,
-			Code:       code,
-			Score:      score,
-			ScoreValue: scoreVal,
-			GPA:        gpa,
-			Credit:     credit,
-			CourseType: jText(item, "kcxzmc", "kcxz", "kclx"),
-			ExamMode:   jText(item, "khfsmc", "ksfsmc"),
-			XNM:        term.XNM,
-			XQM:        term.XQM,
-			JxbID:      jText(item, "jxb_id"),
-			XhID:       jText(item, "xh_id"),
-		})
+		if idx, exists := indexByID[id]; !exists {
+			indexByID[id] = len(candidates)
+			candidates = append(candidates, cand)
+		} else {
+			cur := candidates[idx]
+			if isBetterGradeCandidate(cand.grade, cand.examNature, cur.grade, cur.examNature) {
+				candidates[idx] = gradeCandidate{
+					grade:      fillMissingGradeMeta(cand.grade, cur.grade),
+					examNature: cand.examNature,
+				}
+			} else {
+				candidates[idx] = gradeCandidate{
+					grade:      fillMissingGradeMeta(cur.grade, cand.grade),
+					examNature: cur.examNature,
+				}
+			}
+		}
+	}
+	out := make([]domain.Grade, len(candidates))
+	for i, c := range candidates {
+		out[i] = c.grade
 	}
 	return out, nil
+}
+
+// IsPendingGradeScore reports whether a score string represents an unfinalized / deferred /
+// exempt placeholder (e.g. 缓考, 未出, 免修) that must not be treated as a real 0.00 GPA fail.
+func IsPendingGradeScore(score string) bool {
+	s := strings.TrimSpace(score)
+	if s == "" || s == "未出" || s == "—" || s == "-" {
+		return true
+	}
+	return strings.Contains(s, "缓考") ||
+		strings.Contains(s, "暂缓") ||
+		strings.Contains(s, "待定") ||
+		strings.Contains(s, "未录") ||
+		strings.Contains(s, "免修") ||
+		strings.Contains(s, "免听") ||
+		strings.Contains(s, "免考")
+}
+
+func normalizeGradeGPA(score string, rawGPA float64) float64 {
+	if IsPendingGradeScore(score) && rawGPA <= 0 {
+		return -1
+	}
+	return rawGPA
+}
+
+// EffectiveGradeGPA returns the grade's GPA for display and weighted-GPA aggregation,
+// treating cached pending/deferred scores with 0.00 GPA as excluded (-1).
+func EffectiveGradeGPA(g domain.Grade) float64 {
+	return normalizeGradeGPA(g.Score, g.GPA)
+}
+
+// WeightedGPA computes the credit-weighted GPA across grades with a valid effective GPA.
+// ok is false when no grade contributes a GPA.
+func WeightedGPA(grades []domain.Grade) (gpa float64, ok bool) {
+	var sum, credits float64
+	for _, g := range grades {
+		eg := EffectiveGradeGPA(g)
+		if eg >= 0 && g.Credit > 0 {
+			credits += g.Credit
+			sum += eg * g.Credit
+		}
+	}
+	if credits <= 0 {
+		return 0, false
+	}
+	return sum / credits, true
+}
+
+func gradeTextRank(raw string) int {
+	s := strings.TrimSpace(raw)
+	upper := strings.ToUpper(s)
+	switch {
+	case s == "" || IsPendingGradeScore(s):
+		return -1
+	case strings.Contains(s, "不及格") || strings.Contains(s, "不合格") || strings.Contains(s, "不通过") ||
+		strings.Contains(s, "未通过") || strings.Contains(s, "缺考") || strings.Contains(s, "旷考") ||
+		strings.Contains(s, "违纪") || strings.Contains(s, "作弊") || strings.Contains(s, "取消") ||
+		upper == "F" || upper == "NP":
+		return 0
+	case strings.Contains(s, "优秀") || s == "优" || upper == "A+" || upper == "A" || upper == "A-":
+		return 5
+	case strings.Contains(s, "良好") || s == "良" || upper == "B+" || upper == "B" || upper == "B-":
+		return 4
+	case strings.Contains(s, "中等") || s == "中" || upper == "C+" || upper == "C" || upper == "C-":
+		return 3
+	case strings.Contains(s, "及格") || strings.Contains(s, "合格") || strings.Contains(s, "通过") ||
+		upper == "D+" || upper == "D" || upper == "P":
+		return 2
+	default:
+		return 1
+	}
+}
+
+func isPassingGrade(g domain.Grade) bool {
+	return g.GPA > 0 || g.ScoreValue >= 60 || gradeTextRank(g.Score) >= 2
+}
+
+func isRetakeOrDeferredNature(ksxz string) bool {
+	s := strings.TrimSpace(ksxz)
+	return strings.Contains(s, "缓考") || strings.Contains(s, "补考") ||
+		strings.Contains(s, "重修") || strings.Contains(s, "清考")
+}
+
+func isBetterGradeCandidate(cand domain.Grade, candNature string, cur domain.Grade, curNature string) bool {
+	candPending := IsPendingGradeScore(cand.Score)
+	curPending := IsPendingGradeScore(cur.Score)
+	if candPending != curPending {
+		return !candPending
+	}
+
+	candPassing := isPassingGrade(cand)
+	curPassing := isPassingGrade(cur)
+	if candPassing != curPassing {
+		return candPassing
+	}
+
+	if cand.GPA >= 0 && cur.GPA >= 0 && cand.GPA != cur.GPA {
+		return cand.GPA > cur.GPA
+	}
+	if cand.ScoreValue != cur.ScoreValue {
+		return cand.ScoreValue > cur.ScoreValue
+	}
+	candRank := gradeTextRank(cand.Score)
+	curRank := gradeTextRank(cur.Score)
+	if candRank != curRank {
+		return candRank > curRank
+	}
+
+	candFollowUp := isRetakeOrDeferredNature(candNature)
+	curFollowUp := isRetakeOrDeferredNature(curNature)
+	if candFollowUp != curFollowUp {
+		return candFollowUp
+	}
+
+	return false
+}
+
+func fillMissingGradeMeta(primary, fallback domain.Grade) domain.Grade {
+	if primary.Credit <= 0 {
+		primary.Credit = fallback.Credit
+	}
+	if primary.CourseType == "" {
+		primary.CourseType = fallback.CourseType
+	}
+	if primary.ExamMode == "" {
+		primary.ExamMode = fallback.ExamMode
+	}
+	if primary.JxbID == "" {
+		primary.JxbID = fallback.JxbID
+	}
+	if primary.XhID == "" {
+		primary.XhID = fallback.XhID
+	}
+	return primary
 }
 
 func parseGradeDetailHTML(htmlBody string) []domain.GradeDetailItem {

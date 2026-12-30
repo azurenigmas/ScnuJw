@@ -166,22 +166,15 @@ func gradesListView(st *State) {
 				},
 			)
 		}, func() {
-			calcSummary := func() (gpa, earned float64) {
+			calcSummary := func() (gpa float64, hasGPA bool, earned float64) {
 				grades := st.Grades.Get()
-				var weightedSum, gpaCredits float64
 				for _, g := range grades {
 					if g.Credit > 0 {
 						earned += g.Credit
 					}
-					if g.GPA >= 0 && g.Credit > 0 {
-						gpaCredits += g.Credit
-						weightedSum += g.GPA * g.Credit
-					}
 				}
-				if gpaCredits > 0 {
-					gpa = weightedSum / gpaCredits
-				}
-				return gpa, earned
+				gpa, hasGPA = jwxt.WeightedGPA(grades)
+				return gpa, hasGPA, earned
 			}
 
 			ui.ScrollView().Style(
@@ -195,7 +188,10 @@ func gradesListView(st *State) {
 							widgets.CardStyled(s.Of(s.Padding(16, 20), s.Gap(6)), func() {
 								ui.Text("加权 GPA").Style(s.FontSize(12), s.TextColor(theme.C.TextTertiary))
 								widgets.NumericText(func() string {
-									gpa, _ := calcSummary()
+									gpa, hasGPA, _ := calcSummary()
+									if !hasGPA {
+										return "--"
+									}
 									return fmt.Sprintf("%.2f", gpa)
 								}, s.FontSize(28), s.FontWeight(s.Semibold), s.TextColor(theme.C.TextPrimary))
 							})
@@ -204,7 +200,7 @@ func gradesListView(st *State) {
 							widgets.CardStyled(s.Of(s.Padding(16, 20), s.Gap(6)), func() {
 								ui.Text("已修学分").Style(s.FontSize(12), s.TextColor(theme.C.TextTertiary))
 								widgets.NumericText(func() string {
-									_, earned := calcSummary()
+									_, _, earned := calcSummary()
 									return fmt.Sprintf("%.1f", earned)
 								}, s.FontSize(28), s.FontWeight(s.Semibold), s.TextColor(theme.C.TextPrimary))
 							})
@@ -274,8 +270,8 @@ func gradeRow(st *State, g domain.Grade) {
 	}
 
 	gpaText := "—"
-	if g.GPA >= 0 {
-		gpaText = fmt.Sprintf("%.2f", g.GPA)
+	if eg := jwxt.EffectiveGradeGPA(g); eg >= 0 {
+		gpaText = fmt.Sprintf("%.2f", eg)
 	}
 
 	ui.Row().
@@ -336,8 +332,8 @@ func gradeRow(st *State, g domain.Grade) {
 func gradeInspector(st *State, g domain.Grade) {
 	delayedLoading := widgets.DelayedFlag(st.GradeDetailLoading.Get, 300*time.Millisecond, 500*time.Millisecond)
 	gpaStr := "—"
-	if g.GPA >= 0 {
-		gpaStr = fmt.Sprintf("%.2f", g.GPA)
+	if eg := jwxt.EffectiveGradeGPA(g); eg >= 0 {
+		gpaStr = fmt.Sprintf("%.2f", eg)
 	}
 	scoreColor := theme.C.TextPrimary
 	if g.ScoreValue > 0 && g.ScoreValue < 60 {

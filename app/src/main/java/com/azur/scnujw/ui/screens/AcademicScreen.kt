@@ -46,6 +46,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import com.azur.scnujw.data.network.GradeDetailItem
+import com.azur.scnujw.data.network.calculateWeightedGpa
+import com.azur.scnujw.data.network.calculateWeightedGpaOrNull
+import com.azur.scnujw.data.network.effectiveGpa
 import com.azur.scnujw.ui.components.DeckLoadingState
 import com.azur.scnujw.ui.components.ExpandableContent
 import com.azur.scnujw.ui.components.RetryStatus
@@ -99,11 +102,9 @@ private fun rememberNow(): Long {
 private fun countdownText(target: Long, now: Long, suffix: String): String =
     DisplayTextFormatter.formatExamCountdown(target, now, suffix = suffix)
 
-fun weightedGpa(grades: List<Grade>): Double {
-    val valid = grades.filter { it.gpa >= 0 && it.credit > 0 }
-    if (valid.isEmpty()) return 0.0
-    return valid.sumOf { it.gpa * it.credit } / valid.sumOf { it.credit }
-}
+fun weightedGpaOrNull(grades: List<Grade>): Double? = calculateWeightedGpaOrNull(grades)
+
+fun weightedGpa(grades: List<Grade>): Double = calculateWeightedGpa(grades)
 
 /**
  * 学期选择器：明确可点击的浅白胶囊（32dp / 圆角 16 / 0.5dp #DCDCD6 描边 / 水平 12dp），
@@ -157,13 +158,13 @@ fun GradesCardContent(
     onRequestTermPicker: ((Rect) -> Unit)? = null,
     loading: String? = null
 ) {
-    val gpa = remember(grades) { weightedGpa(grades) }
+    val gpa = remember(grades) { weightedGpaOrNull(grades) }
     val credits = remember(grades) { grades.sumOf { it.credit } }
 
     Column(modifier = Modifier.fillMaxSize()) {
         DeckPreviewHeader(
             label = "加权绩点",
-            value = if (grades.isEmpty()) "--" else String.format(Locale.CHINA, "%.2f", gpa),
+            value = if (gpa == null) "--" else String.format(Locale.CHINA, "%.2f", gpa),
             meta = when {
                 onRequestTermPicker != null -> if (grades.isEmpty()) null else String.format(Locale.CHINA, "%.1f 学分", credits)
                 grades.isEmpty() -> term.shortLabel
@@ -182,7 +183,8 @@ fun GradesCardContent(
                         title = DisplayTextFormatter.cleanCourseName(grade.name),
                         subtitle = buildString {
                             append(String.format(Locale.CHINA, "%.1f 学分", grade.credit))
-                            if (grade.gpa >= 0) append(String.format(Locale.CHINA, " · 绩点 %.1f", grade.gpa))
+                            val effectiveGpa = grade.effectiveGpa()
+                            if (effectiveGpa >= 0) append(String.format(Locale.CHINA, " · 绩点 %.1f", effectiveGpa))
                         }
                     ) {
                         DeckTrailingText(grade.score)
@@ -357,7 +359,7 @@ fun GradesImmersiveList(
     onSync: () -> Unit = {},
     onOpenCertificate: ((Rect) -> Unit)? = null
 ) {
-    val gpa = remember(grades) { weightedGpa(grades) }
+    val gpa = remember(grades) { weightedGpaOrNull(grades) }
     val credits = remember(grades) { grades.sumOf { it.credit } }
 
     LazyColumn(modifier = modifier.fillMaxSize(), contentPadding = detailListPadding()) {
@@ -377,7 +379,7 @@ fun GradesImmersiveList(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("加权绩点", fontSize = 12.sp, color = ColorTokens.TextSecondary)
                         Text(
-                            text = if (grades.isEmpty()) "--" else String.format(Locale.CHINA, "%.2f", gpa),
+                            text = if (gpa == null) "--" else String.format(Locale.CHINA, "%.2f", gpa),
                             // 概览大数字：比例数字 + 字距 -3%
                             style = ScnuType.numeral(
                                 fontSize = 42.sp,
@@ -492,9 +494,10 @@ fun GradesImmersiveList(
                                 // 列表分数：保持等宽数字，上下行个位、十位对齐；字距 -1%
                                 style = ScnuType.numeral(fontSize = 24.sp, letterSpacing = (-0.24).sp, lineHeight = 28.sp)
                             )
-                            if (grade.gpa >= 0) {
+                            val effectiveGpa = grade.effectiveGpa()
+                            if (effectiveGpa >= 0) {
                                 Text(
-                                    text = String.format(Locale.CHINA, "GPA %.2f", grade.gpa),
+                                    text = String.format(Locale.CHINA, "GPA %.2f", effectiveGpa),
                                     style = ScnuType.numeric(fontSize = 11.5.sp, color = ColorTokens.TextMeta)
                                 )
                             }

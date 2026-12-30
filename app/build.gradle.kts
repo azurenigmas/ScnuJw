@@ -40,8 +40,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // 发版规则：每次发版 versionCode +1；versionName 与 GitHub Release 的 tag（vX.Y.Z）一致
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.0.3"
         vectorDrawables { useSupportLibrary = true }
     }
 

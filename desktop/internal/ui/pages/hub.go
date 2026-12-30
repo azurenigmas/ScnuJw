@@ -611,8 +611,8 @@ func hubGradesTile(st *State, onClick func()) {
 		for _, g := range grades {
 			if g.ScoreValue > 0 {
 				out = append(out, g.ScoreValue)
-			} else if g.GPA > 0 {
-				out = append(out, min(100.0, 50.0+g.GPA*10.0))
+			} else if eg := jwxt.EffectiveGradeGPA(g); eg > 0 {
+				out = append(out, min(100.0, 50.0+eg*10.0))
 			}
 			if len(out) >= 8 {
 				break
@@ -629,21 +629,11 @@ func hubGradesTile(st *State, onClick func()) {
 		})
 
 		widgets.NumericText(func() string {
-			grades := st.Grades.Get()
-			if len(grades) == 0 {
+			gpa, ok := jwxt.WeightedGPA(st.Grades.Get())
+			if !ok {
 				return "--"
 			}
-			var sum, cred float64
-			for _, g := range grades {
-				if g.GPA >= 0 && g.Credit > 0 {
-					cred += g.Credit
-					sum += g.GPA * g.Credit
-				}
-			}
-			if cred <= 0 {
-				return "--"
-			}
-			return fmt.Sprintf("%.2f", sum/cred)
+			return fmt.Sprintf("%.2f", gpa)
 		}, s.FontSize(28), s.FontWeight(s.Semibold), s.TextColor(theme.C.TextPrimary))
 
 		widgets.NumericText(func() string {

@@ -52,6 +52,23 @@ func resolveTimetableStartPeek(st *State, now time.Time) (domain.Term, time.Time
 	return term, start, custom
 }
 
+func activeTimetableCoursesGet(st *State) []domain.Course {
+	term := st.TimetableTerm.Get()
+	cur := jwxt.CurrentTerm(time.Now())
+	if term.XNM != "" && term.XQM != "" && term != cur && st.TimetableCourses != nil {
+		return st.TimetableCourses.Get()
+	}
+	return st.Courses.Get()
+}
+
+func isCurrentTimetableTermGet(st *State, now time.Time) bool {
+	term := st.TimetableTerm.Get()
+	if term.XNM == "" || term.XQM == "" {
+		return true
+	}
+	return term == jwxt.CurrentTerm(now)
+}
+
 func computeTodayWeek(start, now time.Time) int {
 	w := jwxt.WeekOf(start, now)
 	if w < 1 {
@@ -76,7 +93,32 @@ func TimetablePage(st *State) {
 	}
 
 	weekPickerOpen := ui.NewSignal(false)
+	termPickerOpen := ui.NewSignal(false)
 	semesterSheetOpen := ui.NewSignal(false)
+
+	timetableTermKey := ui.NewSignal(jwxt.TermKey(st.TimetableTerm.Peek()))
+	ui.Watch(st.TimetableTerm.Get, func(t, _ domain.Term) {
+		k := jwxt.TermKey(t)
+		if timetableTermKey.Peek() != k {
+			timetableTermKey.Set(k)
+		}
+	})
+	ui.Watch(timetableTermKey.Get, func(k, prev string) {
+		if k == prev || k == "" {
+			return
+		}
+		for _, t := range st.Terms.Peek() {
+			if jwxt.TermKey(t) == k {
+				if st.TimetableTerm.Peek() != t {
+					st.TimetableTerm.Set(t)
+				}
+				if st.Actions.OnSelectTimetableTerm != nil {
+					st.Actions.OnSelectTimetableTerm(t)
+				}
+				return
+			}
+		}
+	})
 
 	initialExpanded := !st.CompactVertical.Peek()
 	railExpanded := ui.NewSignal(initialExpanded)
@@ -100,7 +142,8 @@ func TimetablePage(st *State) {
 	})
 
 	delayedLoading := widgets.DelayedFlag(func() bool {
-		return st.Syncing.Get() && len(st.Courses.Get()) == 0
+		loading := st.Syncing.Get() || (st.TimetableLoading != nil && st.TimetableLoading.Get())
+		return loading && len(activeTimetableCoursesGet(st)) == 0
 	}, 300*time.Millisecond, 500*time.Millisecond)
 
 	jumpTodayWeek := func() {
@@ -147,6 +190,9 @@ func TimetablePage(st *State) {
 
 	todayWeekGet := func() int {
 		now := time.Now()
+		if !isCurrentTimetableTermGet(st, now) {
+			return 1
+		}
 		_, start, _ := resolveTimetableStartGet(st, now)
 		return computeTodayWeek(start, now)
 	}
@@ -166,9 +212,11 @@ func TimetablePage(st *State) {
 		ui.Show(st.CompactVertical.Get, func() {
 			timetablePortraitTopBar(st, todayWeekGet, stepWeek, jumpTodayWeek, func() {
 				weekPickerOpen.Set(true)
+			}, func() {
+				termPickerOpen.Set(true)
 			}, openInbox)
 		}, func() {
-			timetableDesktopToolbar(st, todayWeekGet, stepWeek, jumpTodayWeek, func() {
+			timetableDesktopToolbar(st, timetableTermKey, todayWeekGet, stepWeek, jumpTodayWeek, func() {
 				weekPickerOpen.Set(true)
 			}, toggleHideFreeDays, func() {
 				semesterSheetOpen.Set(true)
@@ -181,25 +229,52 @@ func TimetablePage(st *State) {
 				timetableSkeleton()
 			}, func() {
 				ui.Show(func() bool {
-					return len(coursesInWeek(st.Courses.Get(), st.CurrentWeek.Get())) == 0
+					return len(coursesInWeek(activeTimetableCoursesGet(st), st.CurrentWeek.Get())) == 0
 				}, func() {
 					ui.Dynamic(func() {
-						all := st.Courses.Get()
+						all := activeTimetableCoursesGet(st)
 						curW := st.CurrentWeek.Get()
+						now := time.Now()
+						term, _, _ := resolveTimetableStartGet(st, now)
+						isCurTerm := term == jwxt.CurrentTerm(now)
+						errMsg := ""
+						if st.TimetableError != nil {
+							errMsg = st.TimetableError.Get()
+						}
 						if len(all) == 0 {
+							title := "暂无课表数据"
+							desc := "点击刷新按钮从教务系统同步本学期课表。"
+							btnLabel := "立即同步"
+							onRetry := func() {
+								if st.Actions.OnSyncAll != nil {
+									st.Actions.OnSyncAll()
+								}
+							}
+							if !isCurTerm {
+								title = jwxt.TermShortLabel(term) + " 暂无课表"
+								desc = "教务系统可能尚未开放该学期排课，可点击刷新重试。"
+								btnLabel = "刷新该学期"
+								tCopy := term
+								onRetry = func() {
+									if st.Actions.OnRefreshTimetableTerm != nil {
+										st.Actions.OnRefreshTimetableTerm(tCopy)
+									} else if st.Actions.OnSelectTimetableTerm != nil {
+										st.Actions.OnSelectTimetableTerm(tCopy)
+									}
+								}
+							}
+							if errMsg != "" {
+								desc = errMsg
+							}
 							widgets.EmptyState(
 								widgets.EmptyPage,
 								"calendar-x",
-								"暂无课表数据",
-								"点击刷新按钮从教务系统同步本学期课表。",
+								title,
+								desc,
 								widgets.EmptyAction{
-									Label:   "立即同步",
+									Label:   btnLabel,
 									Primary: true,
-									OnClick: func() {
-										if st.Actions.OnSyncAll != nil {
-											st.Actions.OnSyncAll()
-										}
-									},
+									OnClick: onRetry,
 								},
 							)
 							return
@@ -234,6 +309,11 @@ func TimetablePage(st *State) {
 	// Week Picker sheet (1..20 / 1..30, no week calibration button)
 	ui.Show(weekPickerOpen.Get, func() {
 		weekPickerOverlay(st, weekPickerOpen, semesterSheetOpen)
+	})
+
+	// Term Picker sheet (portrait subtitle click)
+	ui.Show(termPickerOpen.Get, func() {
+		timetableTermPickerOverlay(st, termPickerOpen)
 	})
 
 	// Semester Start Date calibrator sheet
@@ -301,6 +381,7 @@ func timetablePortraitTopBar(
 	stepWeek func(int),
 	jumpTodayWeek func(),
 	openWeekPicker func(),
+	openTermPicker func(),
 	openInbox func(),
 ) {
 	ui.Row().Style(
@@ -352,15 +433,41 @@ func timetablePortraitTopBar(
 				})
 			})
 
-			ui.Text(func() string {
-				now := time.Now()
-				term, start, _ := resolveTimetableStartGet(st, now)
-				label := jwxt.TermShortLabel(term)
-				if days := jwxt.DaysUntilStart(start, now); days > 0 {
-					return fmt.Sprintf("%s · 距开学 %d 天", label, days)
-				}
-				return label
-			}).Style(s.FontSize(12), s.TextColor(theme.C.TextTertiary), s.SingleLine(true), s.Ellipsis("…"), theme.Tabular())
+			ui.Row().
+				Role(ui.RoleButton).
+				Focusable().
+				Label("切换课表学期").
+				Tooltip("切换学期").
+				OnClick(openTermPicker).
+				Style(
+					s.Align(s.Center),
+					s.Gap(3),
+					s.Cursor(s.CursorPointer),
+					s.Pressed(s.Scale(0.96)),
+					ui.Animate(motion.CardHover()),
+				).Children(func() {
+				ui.Text(func() string {
+					now := time.Now()
+					term, start, _ := resolveTimetableStartGet(st, now)
+					label := jwxt.TermShortLabel(term)
+					if days := jwxt.DaysUntilStart(start, now); days > 0 {
+						return fmt.Sprintf("%s · 距开学 %d 天", label, days)
+					}
+					return label
+				}).Style(
+					s.FontSize(12),
+					s.SingleLine(true),
+					s.Ellipsis("…"),
+					theme.Tabular(),
+					s.Dynamic(func() s.Attr {
+						if isCurrentTimetableTermGet(st, time.Now()) {
+							return s.TextColor(theme.C.TextTertiary)
+						}
+						return s.Of(s.TextColor(theme.C.TextPrimary), s.FontWeight(s.Medium))
+					}),
+				)
+				ui.Icon(icons.Line("chevron-down")).Style(s.Size(10.5), s.TextColor(theme.C.TextTertiary), s.Shrink(0))
+			})
 		})
 
 		// Right: circular bell + frosted stepper capsule
@@ -476,6 +583,7 @@ func capsuleChevronButton(iconName, tip string, disabled func() bool, onClick fu
 
 func timetableDesktopToolbar(
 	st *State,
+	termKey *ui.Signal[string],
 	todayWeekGet func() int,
 	stepWeek func(int),
 	jumpTodayWeek func(),
@@ -566,6 +674,38 @@ func timetableDesktopToolbar(
 					).Children(func() {
 					ui.Text("本周").Style(s.FontSize(12), s.FontWeight(s.Medium), s.NoWrap(true))
 				})
+			})
+
+			ui.Show(func() bool { return len(st.Terms.Get()) > 0 }, func() {
+				termOptions := func() []string {
+					terms := st.Terms.Get()
+					keys := make([]string, 0, len(terms))
+					for _, t := range terms {
+						keys = append(keys, jwxt.TermKey(t))
+					}
+					return keys
+				}
+				termLabel := func(key string) string {
+					for _, t := range st.Terms.Peek() {
+						if jwxt.TermKey(t) == key {
+							return jwxt.TermShortLabel(t)
+						}
+					}
+					if cur := st.TimetableTerm.Peek(); cur.XNM != "" {
+						return jwxt.TermShortLabel(cur)
+					}
+					return "选择学期"
+				}
+				ui.SelectNamed(termKey, termOptions, termLabel).
+					Label("课表学期").
+					Style(
+						s.Height(32),
+						s.FontSize(12.5),
+						s.Radius(theme.RadiusSM),
+						s.Background(theme.C.GlassRow),
+						s.BorderColor(theme.C.Hairline),
+						theme.Tabular(),
+					)
 			})
 		})
 
@@ -662,7 +802,7 @@ func weekPickerOverlay(st *State, open *ui.Signal[bool], semesterSheetOpen *ui.S
 						now := time.Now()
 						_, start, _ := resolveTimetableStartGet(st, now)
 						todayW := computeTodayWeek(start, now)
-						allCourses := st.Courses.Get()
+						allCourses := activeTimetableCoursesGet(st)
 						curW := st.CurrentWeek.Get()
 
 						totalWeeks := 20
@@ -760,6 +900,101 @@ func weekPickerOverlay(st *State, open *ui.Signal[bool], semesterSheetOpen *ui.S
 	})
 }
 
+func timetableTermPickerOverlay(st *State, open *ui.Signal[bool]) {
+	ui.Overlay(func() {
+		ui.Box().
+			Style(
+				s.Position(s.Absolute),
+				s.Top(0),
+				s.Right(0),
+				s.Bottom(0),
+				s.Left(0),
+				s.Background(theme.C.PanelDim),
+				s.Align(s.Center),
+				s.Justify(s.Center),
+				s.Padding(16),
+			).
+			Children(func() {
+				ui.Column().
+					Role(ui.RoleDialog).
+					Label("选择学期").
+					OnPressOutside(func() { open.Set(false) }).
+					OverlayShortcut(0, ui.KeyEscape, func() { open.Set(false) }).
+					Style(
+						s.Width(300),
+						s.Padding(16),
+						s.Gap(10),
+						s.Radius(theme.RadiusXL),
+						s.Background(theme.C.CardSurface),
+						s.BorderWidth(1),
+						s.BorderColor(theme.C.CardStroke),
+					).Children(func() {
+					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween)).Children(func() {
+						ui.Text("选择课表学期").Style(s.FontSize(15), s.FontWeight(s.Semibold), s.TextColor(theme.C.TextPrimary))
+						widgets.IconButton("x", "关闭", func() { open.Set(false) })
+					})
+
+					ui.Dynamic(func() {
+						terms := st.Terms.Get()
+						curSelected := st.TimetableTerm.Get()
+						nowTerm := jwxt.CurrentTerm(time.Now())
+						if curSelected.XNM == "" {
+							curSelected = nowTerm
+						}
+						ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+							for _, term := range terms {
+								t := term
+								isSelected := t == curSelected
+								isCurrent := t == nowTerm
+								bg := s.Transparent
+								if isSelected {
+									bg = theme.C.GlassSelected
+								}
+								ui.Row().
+									Role(ui.RoleButton).
+									Focusable().
+									Label(jwxt.TermFullLabel(t)).
+									OnClick(func() {
+										open.Set(false)
+										if st.TimetableTerm.Peek() != t {
+											st.TimetableTerm.Set(t)
+										}
+										if st.Actions.OnSelectTimetableTerm != nil {
+											st.Actions.OnSelectTimetableTerm(t)
+										}
+									}).
+									Style(
+										s.Width(s.Fill),
+										s.Height(40),
+										s.Padding(0, 12),
+										s.Align(s.Center),
+										s.Justify(s.SpaceBetween),
+										s.Gap(8),
+										s.Radius(theme.RadiusSM),
+										s.Background(bg),
+										s.Cursor(s.CursorPointer),
+										s.Hover(s.Background(theme.C.GlassControl)),
+									).Children(func() {
+									ui.Text(jwxt.TermFullLabel(t)).Style(
+										s.FontSize(13),
+										s.FontWeight(s.Medium),
+										s.TextColor(theme.C.TextPrimary),
+										theme.Tabular(),
+									)
+									if isCurrent {
+										widgets.StatusBadge("当前", "", widgets.BadgeInk)
+									} else if isSelected {
+										ui.Icon(icons.Line("check")).Style(s.Size(14), s.TextColor(theme.C.TextPrimary))
+									}
+								})
+							}
+						})
+					})
+				})
+			})
+	})
+}
+
 func firstScheduledWeek(courses []domain.Course) int {
 	for w := 1; w <= jwxt.MaxWeek; w++ {
 		for _, c := range courses {
@@ -831,7 +1066,7 @@ func timetableGrid(st *State, railExpanded *ui.Signal[bool], railAnim *ui.Animat
 
 	ui.Dynamic(func() {
 		compact := st.CompactVertical.Get()
-		courses := st.Courses.Get()
+		courses := activeTimetableCoursesGet(st)
 		week := st.CurrentWeek.Get()
 		cfg := st.Settings.Get()
 		now := time.Now()

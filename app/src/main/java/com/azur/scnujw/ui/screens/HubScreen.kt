@@ -63,6 +63,7 @@ import com.azur.scnujw.data.local.CurriculumCourse
 import com.azur.scnujw.data.local.CurriculumNode
 import com.azur.scnujw.data.local.Exam
 import com.azur.scnujw.data.local.Grade
+import com.azur.scnujw.data.network.effectiveGpa
 import com.azur.scnujw.data.local.MoodleFile
 import com.azur.scnujw.data.local.Quiz
 import com.azur.scnujw.data.local.SecondClassGrade
@@ -991,13 +992,13 @@ private fun ColumnScope.GradesMetricBody(
     loading: String?,
     error: String?
 ) {
-    val gpa = remember(grades) { weightedGpa(grades) }
+    val gpa = remember(grades) { weightedGpaOrNull(grades) }
     val credits = remember(grades) { grades.sumOf { it.credit } }
     val sparkValues = remember(grades) {
-        grades.filter { it.gpa >= 0.0 }
-            .sortedWith(compareBy({ it.code }, { it.name }))
+        grades.mapNotNull { g -> g.effectiveGpa().takeIf { it >= 0.0 }?.let { g to it } }
+            .sortedWith(compareBy({ it.first.code }, { it.first.name }))
             .take(10)
-            .map { (it.gpa / 5.0).toFloat().coerceIn(0.16f, 1f) }
+            .map { (it.second / 5.0).toFloat().coerceIn(0.16f, 1f) }
     }
     val tone = CoursePalette.tone(1)
 
@@ -1024,10 +1025,10 @@ private fun ColumnScope.GradesMetricBody(
 
     Spacer(Modifier.height(12.dp))
 
-    val gpaText = if (grades.isEmpty()) "--" else String.format(Locale.CHINA, "%.2f", gpa)
+    val gpaText = if (gpa == null) "--" else String.format(Locale.CHINA, "%.2f", gpa)
     OdometerText(
         value = gpaText,
-        color = if (grades.isEmpty()) ColorTokens.TextTertiary else ColorTokens.TextPrimary,
+        color = if (gpa == null) ColorTokens.TextTertiary else ColorTokens.TextPrimary,
         style = ScnuType.numeral(
             fontSize = 31.sp,
             fontWeight = FontWeight.SemiBold,

@@ -9,9 +9,9 @@ import (
 )
 
 const (
-	trayPopupWidth  = 320
-	trayPopupHeight = 196
-	trayPopupMargin = 12
+	trayPopupWidth  = 312
+	trayPopupHeight = 168
+	trayPopupGap    = 8
 )
 
 func (a *App) setupTray() error {
@@ -68,15 +68,27 @@ func (a *App) ensureTrayPopup() *mygo.Window {
 	if a.popupWin != nil && !a.popupWin.IsDestroyed() {
 		return a.popupWin
 	}
-	popup := mygo.NewWindow(mygo.WindowOptions{
-		Title:       "ScnuJw",
-		Width:       trayPopupWidth,
-		Height:      trayPopupHeight,
-		Hidden:      true,
-		Frameless:   true,
-		SkipTaskbar: true,
-		AlwaysOnTop: true,
-		Transparent: true,
+	if a.tray == nil {
+		return nil
+	}
+	// Native MyGo tray flyout: anchors to the tray icon, auto-fits content height
+	// via FitContent (eliminating dead background space), uses Windows 11 native
+	// Acrylic + DWM rounded corners + drop shadow, and dismisses cleanly on
+	// outside click or Escape without bouncing on repeated tray icon clicks.
+	popup := mygo.NewFlyout(mygo.FlyoutOptions{
+		Tray:         a.tray,
+		Placement:    mygo.PlacementTop,
+		Gap:          trayPopupGap,
+		Width:        trayPopupWidth,
+		MinWidth:     trayPopupWidth,
+		MaxWidth:     trayPopupWidth,
+		Height:       trayPopupHeight,
+		FitContent:   true,
+		Focusable:    true,
+		Shadow:       true,
+		Hidden:       true,
+		Vibrancy:     mygo.VibrancyPopover,
+		CornerRadius: int(theme.RadiusMD),
 		Content: ui.View(func() {
 			theme.WatchTheme(func() domain.ThemeMode {
 				return a.state.Settings.Get().Theme
@@ -88,9 +100,6 @@ func (a *App) ensureTrayPopup() *mygo.Window {
 		return nil
 	}
 	a.popupWin = popup
-	popup.OnBlur(func() {
-		popup.Hide()
-	})
 	popup.OnClose(func(e *mygo.CloseEvent) {
 		if !a.quitting {
 			e.PreventDefault()
@@ -110,24 +119,9 @@ func (a *App) toggleTrayPopup() {
 		popup.Hide()
 		return
 	}
-	pt := mygo.Screen.CursorScreenPoint()
-	disp := mygo.Screen.DisplayNearestPoint(pt)
-	wa := disp.WorkArea
-	if wa.Width <= 0 || wa.Height <= 0 {
-		wa = mygo.Screen.PrimaryDisplay().WorkArea
+	if a.state != nil && a.state.TrayTick != nil {
+		a.state.TrayTick.Set(a.state.TrayTick.Peek() + 1)
 	}
-	if wa.Width <= 0 || wa.Height <= 0 {
-		wa = fallbackWorkArea
-	}
-	x := wa.X + wa.Width - trayPopupWidth - trayPopupMargin
-	y := wa.Y + wa.Height - trayPopupHeight - trayPopupMargin
-	if x < wa.X {
-		x = wa.X
-	}
-	if y < wa.Y {
-		y = wa.Y
-	}
-	popup.SetBounds(mygo.Rectangle{X: x, Y: y, Width: trayPopupWidth, Height: trayPopupHeight})
 	popup.Show()
 	popup.Focus()
 }

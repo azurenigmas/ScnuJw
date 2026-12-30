@@ -158,6 +158,7 @@ fun TimetableScreen(
     semesterStart: LocalDate,
     today: LocalDate = LocalDate.now(),
     termLabel: String,
+    isCurrentTerm: Boolean = true,
     daysUntilStart: Long,
     courses: List<Course>,
     toneIndex: Map<String, Int>,
@@ -167,9 +168,11 @@ fun TimetableScreen(
     onRailHintConsumed: () -> Unit,
     onOpenCourseDetail: (Course, Rect) -> Unit,
     onOpenWeekPicker: (Rect) -> Unit,
+    onOpenTermPicker: ((Rect) -> Unit)? = null,
     hasUnseenMessages: Boolean = false,
     onOpenMessages: (Rect) -> Unit = {},
     isRefreshing: Boolean = false,
+    isTermLoading: Boolean = false,
     onRefresh: (() -> Unit)? = null,
     entranceOffset: (index: Int) -> Float = { 0f },
     modifier: Modifier = Modifier
@@ -225,7 +228,7 @@ fun TimetableScreen(
     val subtitle = if (daysUntilStart > 0) "$termLabel · 距开学 $daysUntilStart 天" else termLabel
     // 作息按学生所在校区（课表里出现最多的校区）：石牌/汕尾与大学城/南海下午时间不同
     val sectionTable = remember(courses) { com.azur.scnujw.data.SectionTimes.forCourses(courses) }
-    val currentSection = if (shownWeek == thisWeek && daysUntilStart <= 0) sectionAt(sectionTable, nowMinutes) else null
+    val currentSection = if (isCurrentTerm && shownWeek == thisWeek && daysUntilStart <= 0) sectionAt(sectionTable, nowMinutes) else null
 
     // 页面背景（环境光）由 RootTabHost 铺满整页，这里不再画底色
     Column(modifier = modifier.fillMaxSize()) {
@@ -233,9 +236,11 @@ fun TimetableScreen(
         TimetableTopBar(
             week = shownWeek,
             onWeekClick = onOpenWeekPicker,
+            onTermClick = onOpenTermPicker,
             hasUnseenMessages = hasUnseenMessages,
             onMessagesClick = onOpenMessages,
             thisWeek = thisWeek,
+            isCurrentTerm = isCurrentTerm,
             subtitle = subtitle,
             canPrev = pagerState.currentPage > 0,
             canNext = pagerState.currentPage < pagerState.pageCount - 1,
@@ -344,6 +349,16 @@ fun TimetableScreen(
                 timetableBody()
             }
 
+            if (courses.isEmpty() && (isTermLoading || !isCurrentTerm)) {
+                Text(
+                    text = if (isTermLoading) "正在查询 $termLabel 课表…" else "$termLabel 暂无课表数据，下拉刷新或稍后再查",
+                    style = ScnuType.numeric(fontSize = 13.sp, color = ColorTokens.TextTertiary),
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 24.dp)
+                )
+            }
+
             RailHintBubble(
                 visible = hintVisible,
                 modifier = Modifier
@@ -358,6 +373,7 @@ fun TimetableScreen(
 private fun TimetableTopBar(
     week: Int,
     thisWeek: Int,
+    isCurrentTerm: Boolean,
     subtitle: String,
     canPrev: Boolean,
     canNext: Boolean,
@@ -365,11 +381,12 @@ private fun TimetableTopBar(
     onNext: () -> Unit,
     onToday: () -> Unit,
     onWeekClick: (Rect) -> Unit,
+    onTermClick: ((Rect) -> Unit)?,
     hasUnseenMessages: Boolean,
     onMessagesClick: (Rect) -> Unit
 ) {
     // 记住最近一次「非本周」的状态：回到本周时标签按原文字收起，不会瞬间跳成「未来」
-    val status = when {
+    val status = if (!isCurrentTerm) null else when {
         week < thisWeek -> WeekStatus.PAST
         week > thisWeek -> WeekStatus.FUTURE
         else -> null
@@ -456,11 +473,57 @@ private fun TimetableTopBar(
                     )
                 }
             }
-            Text(
-                text = subtitle,
-                style = ScnuType.numeric(fontSize = 12.sp, color = ColorTokens.TextTertiary),
-                maxLines = 1
-            )
+            if (onTermClick != null) {
+                val termRef = remember { BoundsRef() }
+                val termInteraction = remember { MutableInteractionSource() }
+                val termPressed by termInteraction.collectIsPressedAsState()
+                val termScale by animateFloatAsState(
+                    targetValue = if (termPressed) 0.95f else 1f,
+                    animationSpec = AppMotion.microFeedback(),
+                    label = "termSubtitlePress"
+                )
+                Row(
+                    modifier = Modifier
+                        .onGloballyPositioned { termRef.rect = it.boundsInRoot() }
+                        .graphicsLayer {
+                            scaleX = termScale
+                            scaleY = termScale
+                            transformOrigin = TransformOrigin(0f, 0.5f)
+                        }
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(
+                            interactionSource = termInteraction,
+                            indication = null,
+                            role = Role.Button,
+                            onClickLabel = "切换课表学期"
+                        ) { onTermClick(termRef.rect) }
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = subtitle,
+                        style = ScnuType.numeric(
+                            fontSize = 12.sp,
+                            color = if (isCurrentTerm) ColorTokens.TextTertiary else ColorTokens.TextPrimary,
+                            fontWeight = if (isCurrentTerm) FontWeight.Normal else FontWeight.Medium
+                        ),
+                        maxLines = 1
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    LinearGlyph(
+                        glyph = Glyph.CHEVRON_DOWN,
+                        tint = if (isCurrentTerm) ColorTokens.TextTertiary else ColorTokens.TextSecondary,
+                        modifier = Modifier.size(10.dp),
+                        strokeWidthDp = 1.5f
+                    )
+                }
+            } else {
+                Text(
+                    text = subtitle,
+                    style = ScnuType.numeric(fontSize = 12.sp, color = ColorTokens.TextTertiary),
+                    maxLines = 1
+                )
+            }
         }
 
         Row(

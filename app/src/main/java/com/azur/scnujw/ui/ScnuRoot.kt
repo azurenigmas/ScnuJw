@@ -133,8 +133,23 @@ fun ScnuRoot(
     }
 
     val termCourses by viewModel.termCourses.collectAsStateWithLifecycle()
+    val timetableTerm by viewModel.timetableTerm.collectAsStateWithLifecycle()
+    val timetableLoading by viewModel.timetableLoading.collectAsStateWithLifecycle()
     val selectedTerm by viewModel.selectedTerm.collectAsStateWithLifecycle()
     val terms by viewModel.terms.collectAsStateWithLifecycle()
+
+    val isCurrentTimetableTerm = timetableTerm == thisTerm
+    val timetableStartEpochDay = remember(timetableTerm, thisTerm, settings.semesterStartEpochDay) {
+        if (timetableTerm == thisTerm) settings.semesterStartEpochDay
+        else viewModel.semesterStartFor(timetableTerm).first
+    }
+    val timetableStartDate = LocalDate.ofEpochDay(timetableStartEpochDay)
+    val timetableThisWeek = remember(timetableTerm, thisTerm, timetableStartEpochDay, today) {
+        if (timetableTerm == thisTerm) SemesterMath.weekOf(timetableStartEpochDay, today) else 1
+    }
+    val timetableDaysUntilStart = remember(timetableStartEpochDay, today) {
+        SemesterMath.daysUntilStart(timetableStartEpochDay, today)
+    }
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val termLoading by viewModel.termLoading.collectAsStateWithLifecycle()
@@ -172,6 +187,8 @@ fun ScnuRoot(
 
     var termPickerOrigin by remember { mutableStateOf<Rect?>(null) }
     var termPickerOpen by rememberSaveable { mutableStateOf(false) }
+    var timetableTermPickerOrigin by remember { mutableStateOf<Rect?>(null) }
+    var timetableTermPickerOpen by rememberSaveable { mutableStateOf(false) }
     var calibratorOpen by rememberSaveable { mutableStateOf(false) }
     var exportPanelOpen by rememberSaveable { mutableStateOf(false) }
     var tokenInputOpen by rememberSaveable { mutableStateOf(false) }
@@ -270,10 +287,10 @@ fun ScnuRoot(
         maxOf(20, highest)
     }
     val pagerState = rememberPagerState(
-        initialPage = (thisWeek - 1).coerceIn(0, SemesterMath.MAX_WEEK - 1)
-    ) { maxOf(maxWeek, thisWeek).coerceAtMost(SemesterMath.MAX_WEEK) }
-    LaunchedEffect(thisWeek) {
-        pagerState.scrollToPage((thisWeek - 1).coerceIn(0, pagerState.pageCount - 1))
+        initialPage = (timetableThisWeek - 1).coerceIn(0, SemesterMath.MAX_WEEK - 1)
+    ) { maxOf(maxWeek, timetableThisWeek).coerceAtMost(SemesterMath.MAX_WEEK) }
+    LaunchedEffect(timetableTerm, timetableThisWeek) {
+        pagerState.scrollToPage((timetableThisWeek - 1).coerceIn(0, pagerState.pageCount - 1))
     }
 
     // 响应小组件 / 通知的深链跳转
@@ -351,11 +368,12 @@ fun ScnuRoot(
                             }
                             TimetableScreen(
                                 pagerState = pagerState,
-                                thisWeek = thisWeek,
-                                semesterStart = startDate,
+                                thisWeek = timetableThisWeek,
+                                semesterStart = timetableStartDate,
                                 today = today,
-                                termLabel = thisTerm.shortLabel,
-                                daysUntilStart = daysUntilStart,
+                                termLabel = timetableTerm.shortLabel,
+                                isCurrentTerm = isCurrentTimetableTerm,
+                                daysUntilStart = timetableDaysUntilStart,
                                 courses = termCourses,
                                 toneIndex = toneIndex,
                                 hideFreeDays = settings.hideFreeDays,
@@ -373,6 +391,10 @@ fun ScnuRoot(
                                     weekPickerOrigin = rect
                                     weekPickerOpen = true
                                 },
+                                onOpenTermPicker = { rect ->
+                                    timetableTermPickerOrigin = rect
+                                    timetableTermPickerOpen = true
+                                },
                                 hasUnseenMessages = hasUnseenMessages,
                                 onOpenMessages = { rect ->
                                     if (!messagesOpen) {
@@ -381,8 +403,19 @@ fun ScnuRoot(
                                         viewModel.refreshFiltered()
                                     }
                                 },
-                                isRefreshing = busy != null && busy?.contains("更新") != true,
-                                onRefresh = triggerManualRefresh
+                                isRefreshing = if (isCurrentTimetableTerm) {
+                                    busy != null && busy?.contains("更新") != true
+                                } else {
+                                    timetableLoading
+                                },
+                                isTermLoading = timetableLoading,
+                                onRefresh = {
+                                    if (isCurrentTimetableTerm) {
+                                        triggerManualRefresh()
+                                    } else {
+                                        viewModel.refreshTimetableTerm(timetableTerm, force = true, silent = false)
+                                    }
+                                }
                             )
                         }
 
@@ -796,11 +829,22 @@ fun ScnuRoot(
                     )
                 }
 
+                if (timetableTermPickerOpen) {
+                    RootTermPickerOverlay(
+                        terms = terms,
+                        current = timetableTerm,
+                        thisTerm = thisTerm,
+                        origin = timetableTermPickerOrigin,
+                        onSelect = viewModel::selectTimetableTerm,
+                        onDismiss = { timetableTermPickerOpen = false }
+                    )
+                }
+
                 if (weekPickerOpen) {
                     RootWeekPickerOverlay(
                         weekCount = pagerState.pageCount,
                         current = pagerState.currentPage + 1,
-                        thisWeek = thisWeek,
+                        thisWeek = timetableThisWeek,
                         origin = weekPickerOrigin,
                         onSelect = { week ->
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)

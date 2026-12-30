@@ -137,11 +137,12 @@ type App struct {
 	pairingGen uint64
 
 	// Cache-first session guards (reset on login/logout).
-	guardMu             sync.Mutex
-	loadedTextbookTerms map[string]bool
-	loadedHistTerms     map[string]bool
-	certLoaded          bool
-	evalLoaded          bool
+	guardMu              sync.Mutex
+	loadedTextbookTerms  map[string]bool
+	loadedHistTerms      map[string]bool
+	loadedTimetableTerms map[string]bool
+	certLoaded           bool
+	evalLoaded           bool
 
 	trayNoticeShown bool
 	quitting        bool
@@ -184,9 +185,10 @@ func Run() error {
 		inspectorOpen:       stState.InspectorOpen,
 		inspectorTitle:      ui.NewSignal(""),
 		inspectorVersion:    ui.NewSignal(0),
-		loadedTextbookTerms: make(map[string]bool),
-		loadedHistTerms:     make(map[string]bool),
-		reminderStop:        make(chan struct{}),
+		loadedTextbookTerms:  make(map[string]bool),
+		loadedHistTerms:      make(map[string]bool),
+		loadedTimetableTerms: make(map[string]bool),
+		reminderStop:         make(chan struct{}),
 	}
 
 	v, err := vault.Open(paths.UserData)
@@ -613,7 +615,7 @@ func (a *App) loadFromStore() int {
 
 	now := time.Now()
 	currentTerm := jwxt.CurrentTerm(now)
-	terms := filterTermsByStudentID(jwxt.RecentTerms(8, now, false), a.vault.StudentID())
+	terms := filterTermsByStudentID(jwxt.RecentTerms(8, now, true), a.vault.StudentID())
 
 	selected := a.state.SelectedTerm.Peek()
 	if selected.XNM == "" || selected.XQM == "" {
@@ -624,19 +626,32 @@ func (a *App) loadFromStore() int {
 			selected = currentTerm
 		}
 	}
+	viewedTerm := a.state.TimetableTerm.Peek()
+	if viewedTerm.XNM == "" || viewedTerm.XQM == "" {
+		viewedTerm = currentTerm
+	}
 	tw := a.todayWeekAt(now)
 
 	// Stage 1: Timetable courses first for instant first paint.
 	courses, _ := a.store.ListCourses(ctx, currentTerm.XNM, currentTerm.XQM)
+	var viewedCourses []domain.Course
+	if viewedTerm != currentTerm {
+		viewedCourses, _ = a.store.ListCourses(ctx, viewedTerm.XNM, viewedTerm.XQM)
+	}
 	a.runUI(func() {
 		a.state.Terms.Set(terms)
-		a.state.TimetableTerm.Set(currentTerm)
+		if cur := a.state.TimetableTerm.Peek(); cur.XNM == "" || cur.XQM == "" {
+			a.state.TimetableTerm.Set(currentTerm)
+		}
 		a.state.SelectedTerm.Set(selected)
 		a.state.TodayWeek.Set(tw)
-		if a.state.CurrentWeek.Peek() <= 0 || len(a.state.Courses.Peek()) == 0 {
+		if a.state.TimetableTerm.Peek() == currentTerm && (a.state.CurrentWeek.Peek() <= 0 || len(a.state.Courses.Peek()) == 0) {
 			a.state.CurrentWeek.Set(tw)
 		}
 		a.state.Courses.Set(courses)
+		if viewedTerm != currentTerm && a.state.TimetableTerm.Peek() == viewedTerm {
+			a.state.TimetableCourses.Set(viewedCourses)
+		}
 	})
 
 	// Stage 2: Secondary datasets batched into one UI update.

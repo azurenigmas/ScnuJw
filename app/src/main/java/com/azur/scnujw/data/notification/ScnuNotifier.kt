@@ -17,6 +17,7 @@ import com.azur.scnujw.ScnuApplication
 import com.azur.scnujw.data.NotifiedEventStore
 import com.azur.scnujw.data.SettingsStore
 import com.azur.scnujw.data.local.SyncDiff
+import com.azur.scnujw.data.network.effectiveGpa
 import com.azur.scnujw.util.DisplayTextFormatter
 import java.time.Instant
 import java.time.ZoneId
@@ -128,7 +129,8 @@ class ScnuNotifier(
                 targetTab = TARGET_TAB_HUB,
                 targetCard = TARGET_CARD_GRADES,
                 items = freshGrades.map { grade ->
-                    val gpaText = if (grade.gpa >= 0) " (绩点 ${format(grade.gpa)})" else ""
+                    val effectiveGpa = grade.effectiveGpa()
+                    val gpaText = if (effectiveGpa >= 0) " (绩点 ${format(effectiveGpa)})" else ""
                     NotifyEntry(
                         id = notifId("grade", grade.id),
                         title = "新成绩发布",

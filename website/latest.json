@@ -1,21 +1,21 @@
 {
-  "tag": "v1.0.2",
-  "version": "1.0.2",
-  "versionCode": 3,
-  "apkUrl": "https://github.com/azurenigmas/ScnuJw/releases/download/v1.0.2/app-release.apk",
-  "cdnApkUrl": "https://fastly.jsdelivr.net/gh/azurenigmas/ScnuJw@dist/app-release-v1.0.2-17878923.apk",
+  "tag": "v1.0.3",
+  "version": "1.0.3",
+  "versionCode": 4,
+  "apkUrl": "https://github.com/azurenigmas/ScnuJw/releases/download/v1.0.3/app-release.apk",
+  "cdnApkUrl": "https://fastly.jsdelivr.net/gh/azurenigmas/ScnuJw@dist/app-release-v1.0.3-7272f802.apk",
   "sizeBytes": 3886371,
-  "sha256": "178789234dae034e306474af909b553e3ae92d0e34a3259f8632f1afe68db5d1",
+  "sha256": "7272f80215beeab5a6d2ca6972f4b68f7136ec96c67a97aa335159d0f34878b6",
   "notes": "",
   "desktop": {
-    "version": "1.0.2",
-    "installerUrl": "https://github.com/azurenigmas/ScnuJw/releases/download/v1.0.2/scnujw-setup-1.0.2-amd64.exe",
-    "cdnInstallerUrl": "https://edgeone.gh-proxy.com/https://github.com/azurenigmas/ScnuJw/releases/download/v1.0.2/scnujw-setup-1.0.2-amd64.exe",
-    "installerSizeBytes": 7464793,
-    "installerSha256": "a54c9992b9ae8aa351733d3211e31acf31f416e01f329c67a64df664f25b7b10",
-    "zipUrl": "https://github.com/azurenigmas/ScnuJw/releases/download/v1.0.2/ScnuJw-windows-amd64.zip",
-    "cdnZipUrl": "https://fastly.jsdelivr.net/gh/azurenigmas/ScnuJw@dist/ScnuJw-windows-amd64-v1.0.2-cc17b250.zip",
-    "zipSizeBytes": 9513233,
-    "zipSha256": "cc17b250dbd798fa99d83c3f797a62f86fe608326c01a313e59ac0f7748b735b"
+    "version": "1.0.3",
+    "installerUrl": "https://github.com/azurenigmas/ScnuJw/releases/download/v1.0.3/scnujw-setup-1.0.3-amd64.exe",
+    "cdnInstallerUrl": "https://edgeone.gh-proxy.com/https://github.com/azurenigmas/ScnuJw/releases/download/v1.0.3/scnujw-setup-1.0.3-amd64.exe",
+    "installerSizeBytes": 7483158,
+    "installerSha256": "250df351f9a6e093b76f6bb4648bfde7661af32f1dbc1f6ade4086808168f466",
+    "zipUrl": "https://github.com/azurenigmas/ScnuJw/releases/download/v1.0.3/ScnuJw-windows-amd64.zip",
+    "cdnZipUrl": "https://fastly.jsdelivr.net/gh/azurenigmas/ScnuJw@dist/ScnuJw-windows-amd64-v1.0.3-7f8e6b36.zip",
+    "zipSizeBytes": 9537041,
+    "zipSha256": "7f8e6b36649dbe4c829d4657e862717d4f139ced39bab2f8feda54ef4e18a3d2"
   }
 }

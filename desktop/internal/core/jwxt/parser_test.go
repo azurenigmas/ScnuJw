@@ -48,6 +48,43 @@ func TestParseTimetableGradesAndExams(t *testing.T) {
 		t.Fatalf("expected pass-only course GPA = -1, got %v", grades[1].GPA)
 	}
 
+	// Deferred / makeup duplicate merging + pending deferred GPA normalization
+	deferredJSON := `{
+		"items": [
+			{"kcmc": "数字信号处理", "kch": "DSP01", "ksxz": "正常考试", "cj": "缓考", "xf": "3.0", "jd": "0", "xnm": "2026", "xqm": "3", "jxb_id": "j-dsp", "xh_id": "x1", "kcxzmc": "必修", "khfsmc": "考试"},
+			{"kcmc": "数字信号处理", "kch": "DSP01", "ksxz": "缓考", "cj": "88", "xf": "3.0", "jd": "3.80", "xnm": "2026", "xqm": "3"},
+			{"kcmc": "通信原理", "kch": "CP01", "ksxz": "正常考试", "cj": "缓考", "xf": "3.0", "jd": "0", "xnm": "2026", "xqm": "3"},
+			{"kcmc": "高等数学", "kch": "M1", "ksxz": "正常考试", "cj": "45", "xf": "4.0", "jd": "0", "xnm": "2026", "xqm": "3"},
+			{"kcmc": "高等数学", "kch": "M1", "ksxz": "补考一", "cj": "60", "xf": "4.0", "jd": "1.0", "xnm": "2026", "xqm": "3"},
+			{"kcmc": "体育", "kch": "PE2", "ksxz": "正常考试", "cj": "不通过", "xf": "1.0", "jd": "0", "xnm": "2026", "xqm": "3"},
+			{"kcmc": "体育", "kch": "PE2", "ksxz": "补考一", "cj": "通过", "xf": "1.0", "jd": "", "xnm": "2026", "xqm": "3"}
+		]
+	}`
+	mergedGrades, err := parseGradesJSON(deferredJSON, term)
+	if err != nil || len(mergedGrades) != 4 {
+		t.Fatalf("parseGradesJSON deferred: err=%v got=%+v", err, mergedGrades)
+	}
+	if mergedGrades[0].Score != "88" || mergedGrades[0].GPA != 3.80 || mergedGrades[0].JxbID != "j-dsp" || mergedGrades[0].CourseType != "必修" {
+		t.Fatalf("expected deferred final grade merged with metadata, got %+v", mergedGrades[0])
+	}
+	if mergedGrades[1].Score != "缓考" || mergedGrades[1].GPA != -1 {
+		t.Fatalf("expected pending deferred course GPA = -1, got %+v", mergedGrades[1])
+	}
+	if mergedGrades[2].Score != "60" || mergedGrades[2].GPA != 1.0 {
+		t.Fatalf("expected makeup pass to beat initial fail, got %+v", mergedGrades[2])
+	}
+	if mergedGrades[3].Score != "通过" || mergedGrades[3].GPA != -1 {
+		t.Fatalf("expected pass to beat fail even with empty jd, got %+v", mergedGrades[3])
+	}
+	wgpa, ok := WeightedGPA(mergedGrades)
+	want := (3.80*3.0 + 1.0*4.0) / 7.0
+	if !ok || wgpa < want-1e-6 || wgpa > want+1e-6 {
+		t.Fatalf("WeightedGPA = (%v, %v), want (%v, true)", wgpa, ok, want)
+	}
+	if _, ok := WeightedGPA([]domain.Grade{{Score: "缓考", GPA: 0, Credit: 3}}); ok {
+		t.Fatalf("expected cached pending deferred grade excluded from WeightedGPA")
+	}
+
 	detailHTML := `<table><tr><td>【平时】</td><td>30 %</td><td>95</td></tr><tr><td>【期末】</td><td>70%</td><td>88</td></tr></table>`
 	details := parseGradeDetailHTML(detailHTML)
 	if len(details) != 2 || details[0].Name != "平时" || details[0].Ratio != "30%" || details[1].Score != "88" {

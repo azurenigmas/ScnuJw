@@ -25,8 +25,10 @@ type Actions struct {
 	OnResetMoodleTokenExplicit func()
 	OnSetMoodleTokenMode       func(mode string)
 
-	OnDownloadMoodleFile func(fileURL, fileName string)
-	OnSelectTerm         func(term domain.Term)
+	OnDownloadMoodleFile   func(fileURL, fileName string)
+	OnSelectTimetableTerm  func(term domain.Term)
+	OnRefreshTimetableTerm func(term domain.Term)
+	OnSelectTerm           func(term domain.Term)
 	OnForceRefreshTerm   func(term domain.Term)
 	OnLoadGradeDetail    func(grade domain.Grade)
 
@@ -90,6 +92,7 @@ type State struct {
 	AuthBrokenReason *ui.Signal[string]
 	Syncing          *ui.Signal[bool]
 	LastSyncText     *ui.Signal[string]
+	TrayTick         *ui.Signal[int]
 	UnreadCount      *ui.Signal[int]
 	WindowWidth      *ui.Signal[float32]
 	CompactVertical  *ui.Signal[bool]
@@ -100,11 +103,14 @@ type State struct {
 	Settings *ui.Signal[domain.Settings]
 
 	// Timetable
-	TimetableTerm  *ui.Signal[domain.Term]
-	Courses        *ui.Signal[[]domain.Course]
-	CurrentWeek    *ui.Signal[int]
-	TodayWeek      *ui.Signal[int]
-	SelectedCourse *ui.Signal[*domain.Course]
+	TimetableTerm    *ui.Signal[domain.Term]
+	Courses          *ui.Signal[[]domain.Course] // always currentTerm courses (tray/reminders)
+	TimetableCourses *ui.Signal[[]domain.Course] // non-current previewed term courses
+	TimetableLoading *ui.Signal[bool]
+	TimetableError   *ui.Signal[string]
+	CurrentWeek      *ui.Signal[int]
+	TodayWeek        *ui.Signal[int]
+	SelectedCourse   *ui.Signal[*domain.Course]
 
 	// Moodle & LAN Pairing
 	MoodleCourses          *ui.Signal[[]domain.MoodleCourse]
@@ -190,6 +196,7 @@ func NewState() *State {
 		AuthBrokenReason:       ui.NewSignal(""),
 		Syncing:                ui.NewSignal(false),
 		LastSyncText:           ui.NewSignal(""),
+		TrayTick:               ui.NewSignal(0),
 		UnreadCount:            ui.NewSignal(0),
 		WindowWidth:            ui.NewSignal[float32](980),
 		CompactVertical:        ui.NewSignal(false),
@@ -198,6 +205,9 @@ func NewState() *State {
 		Settings:               ui.NewSignalFunc(domain.DefaultSettings(), nil),
 		TimetableTerm:          ui.NewSignal(domain.Term{}),
 		Courses:                ui.NewSignalFunc([]domain.Course(nil), nil),
+		TimetableCourses:       ui.NewSignalFunc([]domain.Course(nil), nil),
+		TimetableLoading:       ui.NewSignal(false),
+		TimetableError:         ui.NewSignal(""),
 		CurrentWeek:            ui.NewSignal(1),
 		TodayWeek:              ui.NewSignal(1),
 		SelectedCourse:         ui.NewSignal[*domain.Course](nil),
